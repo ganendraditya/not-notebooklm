@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import React from "react";
 import RightSidebar from "../components/RightSidebar";
 import { I18nProvider } from "../lib/i18n";
@@ -124,5 +124,22 @@ describe("RightSidebar Component", () => {
     const closeBtn = screen.getByLabelText("Close sidebar");
     fireEvent.click(closeBtn);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("offers Type sorting in both directions without renumbering citation references", () => {
+    renderWithI18n(
+      <RightSidebar activeChatId="chat-123" documents={mockDocs} onDocumentAdded={vi.fn()} backendUrl="http://localhost:8000" onClose={vi.fn()} />
+    );
+    const sourceTitles = () => screen.getAllByTitle(/Attention Is All You Need|BERT Pre-training|Edge-Computing Video Analytics/).map((node) => node.textContent);
+    const sort = () => fireEvent.click(screen.getByRole("button", { name: "Sort sources" }));
+    sort();
+    fireEvent.click(screen.getByRole("button", { name: "Type" }));
+    expect(screen.queryByRole("button", { name: "Type" })).not.toBeInTheDocument();
+    expect(sourceTitles()).toEqual([mockDocs[0].title, mockDocs[2].title, mockDocs[1].title]);
+    expect(within(screen.getByText(mockDocs[2].title!).parentElement!).getByText("3.")).toBeInTheDocument();
+    sort();
+    fireEvent.click(screen.getByRole("button", { name: "Descending" }));
+    expect(sourceTitles()).toEqual([mockDocs[1].title, mockDocs[0].title, mockDocs[2].title]);
+    expect(screen.getAllByLabelText("Exclude from AI context")).toHaveLength(3);
   });
 });

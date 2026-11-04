@@ -4,6 +4,7 @@ import React from "react";
 import LeftSidebar from "../components/LeftSidebar";
 import { I18nProvider } from "../lib/i18n";
 import { ChatSession, useChatStore } from "../stores/chatStore";
+import packageInfo from "../../package.json";
 
 const renderWithI18n = (ui: React.ReactElement) => {
   return render(<I18nProvider>{ui}</I18nProvider>);
@@ -116,7 +117,7 @@ describe("LeftSidebar Component", () => {
       />
     );
 
-    expect(screen.getByText("v1.18.4")).toBeInTheDocument();
+    expect(screen.getByText(`v${packageInfo.version}`)).toBeInTheDocument();
   });
 
   it("renders live running execution indicator and completed duration badge properly", () => {

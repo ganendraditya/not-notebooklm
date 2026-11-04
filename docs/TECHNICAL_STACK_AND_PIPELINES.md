@@ -47,6 +47,7 @@ Notes the diagram does not carry:
 - A per-chat model override can rebind the Primary model for a single session without changing global configuration.
 - Model tiers: Primary (16k output, 120s timeout), Fast (4k output, 45s timeout), Fallback (automatic failover).
 - The input context window is dynamic and auto-detected via `backend/rag/token_budget.py` rather than fixed at configuration time.
+- The Sources sidebar sorts its presentation by Title, Date added, or the displayed Type badge, in either direction. Type grouping reuses the badge classifier (including upgraded PDF sources), keeps equal-type order stable, and never renumbers canonical citation references or changes source selection.
 
 ---
 

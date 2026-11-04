@@ -205,6 +205,7 @@
   "right.addMoreSort": "Tambah lebih banyak sumber untuk mengurutkan",
   "right.sortTitle": "Judul",
   "right.sortDate": "Tanggal ditambahkan",
+  "right.sortType": "Jenis",
   "right.sortAsc": "Menaik (A-Z)",
   "right.sortDesc": "Menurun (Z-A)",
   "right.cleanDup": "Bersihkan sumber duplikat otomatis",

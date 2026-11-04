@@ -3,6 +3,7 @@ import { Check, Sparkles, Edit2, Loader2, Download, Trash2, Minus } from "lucide
 import { useTranslation } from "@/lib/i18n";
 import { Document } from "@/stores/documentStore";
 import { Tooltip } from "@/components/ui/tooltip";
+import type { SourceSortBy } from "@/hooks/documents/useDocumentSelection";
 
 interface SourcesToolbarProps {
   documents: Document[];
@@ -10,8 +11,8 @@ interface SourcesToolbarProps {
   isSortMenuOpen: boolean;
   setIsSortMenuOpen: React.Dispatch<React.SetStateAction<boolean>>;
   sortMenuRef: React.RefObject<HTMLDivElement | null>;
-  sortBy: "date" | "title";
-  setSortBy: (sort: "date" | "title") => void;
+  sortBy: SourceSortBy;
+  setSortBy: (sort: SourceSortBy) => void;
   sortDirection: "asc" | "desc";
   setSortDirection: (dir: "asc" | "desc") => void;
   isCleaningDuplicates: boolean;
@@ -99,6 +100,13 @@ export const SourcesToolbar: React.FC<SourcesToolbarProps> = ({
                 >
                   <span className={sortBy === "date" ? "text-app-text font-medium" : "text-app-text-muted"}>Date added</span>
                   {sortBy === "date" && <Check size={13} className="text-blue-500" strokeWidth={2.5} />}
+                </button>
+                <button
+                  onClick={() => { setSortBy("type"); setIsSortMenuOpen(false); }}
+                  className="w-full min-h-11 text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between transition-colors cursor-pointer text-app-text-muted hover:text-app-text hover:bg-app-item-hover"
+                >
+                  <span className={sortBy === "type" ? "text-app-text font-medium" : "text-app-text-muted"}>{t("right.sortType")}</span>
+                  {sortBy === "type" && <Check size={13} className="text-blue-500" strokeWidth={2.5} />}
                 </button>
               </div>
 

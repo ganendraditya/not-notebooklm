@@ -205,6 +205,7 @@
   "right.addMoreSort": "Add more sources to enable sorting",
   "right.sortTitle": "Title",
   "right.sortDate": "Date added",
+  "right.sortType": "Type",
   "right.sortAsc": "Ascending",
   "right.sortDesc": "Descending",
   "right.cleanDup": "Clean duplicate sources automatically",
