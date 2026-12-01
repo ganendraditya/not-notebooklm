@@ -169,10 +169,12 @@ describe("Models drafts, BYOK and isolated configuration writes", () => {
     fireEvent.change(screen.getByLabelText("Display name (optional)"), { target: { value: "Renamed" } });
     fireEvent.click(screen.getByRole("button", { name: "Save label" }));
     await screen.findByText("Renamed", { selector: "span" });
+    await waitFor(() => expect(screen.queryByLabelText("Model identifier")).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Add model" }));
     fireEvent.change(screen.getByLabelText("Model identifier"), { target: { value: "another-model" } });
     fireEvent.click(screen.getAllByRole("button", { name: "Add model" }).at(-1)!);
     await screen.findByRole("checkbox", { name: "Show another-model in model picker" });
+    await waitFor(() => expect(screen.queryByLabelText("Model identifier")).not.toBeInTheDocument());
     expect(fetcher.mock.calls.every(([, init]) => JSON.parse(String(init?.body)).model === "answer-model" && JSON.parse(String(init?.body)).fast_model === "quick-model")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "All providers" }));
     fireEvent.click(screen.getByRole("button", { name: "Save routing" }));
