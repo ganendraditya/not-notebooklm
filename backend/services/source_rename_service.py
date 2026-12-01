@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from database import ChatSession, commit_with_retry
+from models import AnswerGenerationResponse
 from services.chat_message_service import add_assistant_message
 from services.document.title_service import (
     DocumentNotFoundError,
@@ -38,6 +39,7 @@ def persist_chat_source_rename(
     success_response: str,
     conflict_response: str,
     unchanged_response: str,
+    generation: AnswerGenerationResponse | None = None,
 ) -> SourceRenameResult:
     chat = db.query(ChatSession).filter(ChatSession.id == chat_id).first()
     if not chat:
@@ -53,16 +55,16 @@ def persist_chat_source_rename(
         )
     except (DocumentNotFoundError, DocumentTitleConflictError):
         db.rollback()
-        add_assistant_message(db, chat_id, conflict_response)
+        add_assistant_message(db, chat_id, conflict_response, generation=generation)
         commit_with_retry(db)
         return SourceRenameResult(response=conflict_response, event=None)
 
     if not changed:
-        add_assistant_message(db, chat_id, unchanged_response)
+        add_assistant_message(db, chat_id, unchanged_response, generation=generation)
         commit_with_retry(db)
         return SourceRenameResult(response=unchanged_response, event=None)
 
-    add_assistant_message(db, chat_id, success_response)
+    add_assistant_message(db, chat_id, success_response, generation=generation)
     try:
         commit_with_retry(db)
     except Exception:
@@ -81,12 +83,15 @@ def persist_chat_source_rename(
     )
 
 
-def persist_source_rename_reply(db: Session, chat_id: str, response: str) -> str:
+def persist_source_rename_reply(
+    db: Session, chat_id: str, response: str,
+    *, generation: AnswerGenerationResponse | None = None,
+) -> str:
     chat = db.query(ChatSession).filter(ChatSession.id == chat_id).first()
     if not chat:
         raise LookupError("Chat not found.")
 
-    add_assistant_message(db, chat_id, response)
+    add_assistant_message(db, chat_id, response, generation=generation)
     try:
         commit_with_retry(db)
     except Exception:

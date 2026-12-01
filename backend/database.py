@@ -3,7 +3,7 @@ import uuid
 import logging
 import time
 from datetime import datetime, timezone
-from sqlalchemy import create_engine, Column, Integer, String, DateTime, ForeignKey, Text, Boolean, event
+from sqlalchemy import create_engine, Column, Integer, String, DateTime, ForeignKey, Text, Boolean, UniqueConstraint, event
 from sqlalchemy.orm import Session, sessionmaker, relationship, declarative_base
 from sqlalchemy.exc import OperationalError
 import sqlite3
@@ -118,6 +118,24 @@ class ChatMessage(Base):
     created_at = Column(DateTime, default=get_utc_now)
     
     chat_session = relationship("ChatSession", back_populates="messages")
+    generations = relationship(
+        "AnswerGeneration", back_populates="message", cascade="all, delete-orphan",
+        order_by="AnswerGeneration.variant_index",
+    )
+
+
+class AnswerGeneration(Base):
+    __tablename__ = "answer_generations"
+    __table_args__ = (UniqueConstraint("message_id", "variant_index"),)
+
+    id = Column(String, primary_key=True)
+    message_id = Column(Integer, ForeignKey("chat_messages.id", ondelete="CASCADE"), nullable=False, index=True)
+    variant_index = Column(Integer, nullable=False)
+    selected_model = Column(String, nullable=True)
+    duration_ms = Column(Integer, nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    message = relationship("ChatMessage", back_populates="generations")
 
 class CitationHighlight(Base):
     __tablename__ = "citation_highlights"

@@ -25,6 +25,7 @@ import { useTranslation } from "@/lib/i18n";
 import { consumeSSEStream } from "@/lib/sse";
 import { Tooltip } from "@/components/ui/tooltip";
 import { isMatchingPaper } from "@/lib/sourceUtils";
+import { AnswerMetadataFooter } from "./AnswerMetadataFooter";
 
 export interface AcademicCandidateSource {
   title?: string;
@@ -989,7 +990,8 @@ export const InChatMessageComponent = memo(function InChatMessageComponent({
         </div>
       )}
       </div>
-      </div>
+          <AnswerMetadataFooter message={msg} />
+        </div>
       </div>
     </CitationScopeContext.Provider>
   );

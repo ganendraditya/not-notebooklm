@@ -205,6 +205,13 @@ def update_llm_config(payload: LLMConfigRequest):
             if matched_prof and matched_prof.get("api_key"):
                 updates["LLM_API_KEY"] = matched_prof["api_key"]
 
+    if payload.profiles == []:
+        updates.update(dict.fromkeys((
+            "LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL", "LLM_FAST_MODEL",
+            "LLM_FALLBACK_MODEL", "LLM_PRIMARY_PROFILE_ID", "LLM_FAST_PROFILE_ID",
+            "LLM_FALLBACK_PROFILE_ID",
+        ), ""))
+
     update_multiple_env_variables(updates)
     clear_llm_cache()
 

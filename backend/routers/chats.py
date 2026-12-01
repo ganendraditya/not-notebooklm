@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from database import get_db, ChatSession, ChatMessage, commit_with_retry, get_utc_now
 from helpers import UPLOAD_DIR
 import models
+from services.answer_metadata_service import format_answer_generation
 
 router = APIRouter(tags=["chats"])
 logger = logging.getLogger("uvicorn.error")
@@ -49,7 +50,8 @@ def format_chat_message_responses(messages: List[ChatMessage]) -> List[models.Ch
             created_at=msg.created_at,
             attachments=attachments,
             variants=variants,
-            active_variant_index=active_idx
+            active_variant_index=active_idx,
+            generations=[format_answer_generation(item) for item in msg.generations],
         ))
     return msg_responses
 
@@ -336,4 +338,3 @@ def delete_chat_research_fact(chat_id: str, fact_id: int, db: Session = Depends(
     if not success:
         raise HTTPException(status_code=404, detail="Research fact not found")
     return {"status": "success", "deleted_id": fact_id}
-
