@@ -16,6 +16,7 @@ import {
   FolderArchive 
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SidebarAction, sidebarActionListClassName } from "@/components/SidebarAction";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ChatSession, useChatStore } from "@/stores/chatStore";
 import { formatExecutionDuration } from "@/lib/utils";
@@ -152,9 +153,9 @@ export default function LeftSidebar({
   );
 
   return (
-    <div className="w-full lg:w-[260px] bg-app-sidebar flex flex-col h-full text-sm border-r border-app-divider select-none shrink-0">
+    <div className="w-full lg:w-[var(--app-sidebar-width)] bg-app-sidebar flex flex-col h-full text-sm border-r border-app-divider select-none shrink-0">
       {/* Top Header with NotbookLM Logo and Sidebar Toggle (Desktop Only) */}
-      <div className="w-full h-[52px] px-4 items-center justify-between border-b border-app-border shrink-0 hidden lg:flex">
+      <div className="w-full h-[var(--app-sidebar-header-height)] px-4 items-center justify-between border-b border-app-border shrink-0 hidden lg:flex">
         {/* Logo NotbookLM (Clickable -> New Chat) */}
         <div 
           onClick={onCreateChat}
@@ -180,48 +181,33 @@ export default function LeftSidebar({
       </div>
 
       {/* Top Action Items: New chat, Search, & Library */}
-      <div className="w-full px-2 pt-2 pb-2.5 space-y-0.5 border-b border-app-divider">
-        <Button 
-          variant="ghost" 
-          className={`w-full justify-start h-9 px-2 text-xs font-medium cursor-pointer transition-colors ${
-            currentView === "chat" && !activeChatId
-              ? "bg-app-item-active text-app-text font-semibold"
-              : "text-app-text-muted hover:text-app-text hover:bg-app-item-hover"
-          }`}
+      <div className={sidebarActionListClassName}>
+        <SidebarAction
+          active={currentView === "chat" && !activeChatId}
           onClick={() => {
             setSearchQuery("");
             onCreateChat();
           }}
         >
-          <SquarePen className="mr-2.5 text-app-text-dim shrink-0" size={16} /> 
+          <SquarePen size={16} />
           <span>{t('ui.newChat')}</span>
-        </Button>
+        </SidebarAction>
 
-        <Button 
-          variant="ghost" 
-          className={`w-full justify-start h-9 px-2 text-xs font-medium cursor-pointer transition-colors ${
-            currentView === "library"
-              ? "bg-app-item-active text-app-text font-semibold"
-              : "text-app-text-muted hover:text-app-text hover:bg-app-item-hover"
-          }`}
+        <SidebarAction
+          active={currentView === "library"}
           onClick={() => onOpenLibrary?.("all")}
         >
-          <FolderArchive className="mr-2.5 text-app-text-dim shrink-0" size={16} /> 
+          <FolderArchive size={16} />
           <span>{t('ui.library')}</span>
-        </Button>
+        </SidebarAction>
 
-        <Button 
-          variant="ghost" 
-          className={`w-full justify-start h-9 px-2 text-xs font-medium cursor-pointer transition-colors ${
-            currentView === "search" 
-              ? "bg-app-item-active text-app-text font-semibold" 
-              : "text-app-text-muted hover:text-app-text hover:bg-app-item-hover"
-          }`}
+        <SidebarAction
+          active={currentView === "search"}
           onClick={() => onOpenSearch?.()}
         >
-          <Search className="mr-2.5 text-app-text-dim shrink-0" size={16} /> 
+          <Search size={16} />
           <span>{t('ui.searchChat')}</span>
-        </Button>
+        </SidebarAction>
       </div>
 
       {/* History List */}

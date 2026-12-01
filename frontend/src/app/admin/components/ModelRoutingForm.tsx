@@ -4,7 +4,7 @@ import { useId, useRef } from "react";
 import type { GatewayProfile } from "@/types/admin";
 import type { LlmRouting } from "@/lib/admin-api";
 import { useTranslation } from "@/lib/i18n";
-import { FormActions, type Feedback } from "./AdminForms";
+import { AdminSelect, FormActions, type Feedback } from "./AdminForms";
 import RoutingModelPicker from "./RoutingModelPicker";
 
 export default function ModelRoutingForm({ profiles, draft, onChange, onSave, onCancel, busy, uncertain, dirty, feedback }: {
@@ -20,7 +20,7 @@ export default function ModelRoutingForm({ profiles, draft, onChange, onSave, on
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const manualEntries = useRef<Partial<Record<"fast" | "fallback", HTMLDetailsElement>>>({});
+  const manualEntries = useRef<Partial<Record<"fast" | "fallback", HTMLDivElement>>>({});
   const pair = (role: "fast" | "fallback", label: string) => {
     const modelKey = role === "fast" ? "fast_model" : "fallback_model";
     const profileKey = `${role}_profile_id` as const;
@@ -29,17 +29,16 @@ export default function ModelRoutingForm({ profiles, draft, onChange, onSave, on
       <h3>{label}</h3>
       <RoutingModelPicker profiles={profiles} profileId={draft[profileKey]} modelId={draft[modelKey] || ""} label={label} disabled={busy || !profiles.length} onSelect={(profileId, modelId) => onChange({ ...draft, [profileKey]: profileId, [modelKey]: modelId })} onManualEntry={() => {
         const entry = manualEntries.current[role];
-        if (entry) { entry.open = true; requestAnimationFrame(() => entry.querySelector<HTMLInputElement>("input")?.focus()); }
+        if (entry) requestAnimationFrame(() => entry.querySelector<HTMLInputElement>("input")?.focus());
       }} />
-      <details className="admin-manual-entry" ref={(node) => { if (node) manualEntries.current[role] = node; else delete manualEntries.current[role]; }}>
-        <summary>{t("admin.manualModelEntry")}</summary>
+      <div className="admin-manual-entry" ref={(node) => { if (node) manualEntries.current[role] = node; else delete manualEntries.current[role]; }}>
         <div className="admin-grid">
       <div className="admin-field">
         <label htmlFor={`${id}-${role}-connection`}>{t("admin.connectionFor", { role: label })}</label>
-        <select id={`${id}-${role}-connection`} value={draft[profileKey]} onChange={(event) => onChange({ ...draft, [profileKey]: event.target.value })}>
-          {!profiles.some((profile) => profile.id === draft[profileKey]) && <option value={draft[profileKey]}>{draft[profileKey] || t("admin.noConnections")}</option>}
-          {profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
-        </select>
+          <AdminSelect id={`${id}-${role}-connection`} value={draft[profileKey]} onChange={(event) => onChange({ ...draft, [profileKey]: event.target.value })}>
+            {!profiles.some((profile) => profile.id === draft[profileKey]) && <option value={draft[profileKey]}>{draft[profileKey] || t("admin.noConnections")}</option>}
+            {profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
+          </AdminSelect>
       </div>
       <div className="admin-field">
         <label htmlFor={`${id}-${role}-model`}>{t("admin.modelFor", { role: label })}</label>
@@ -47,15 +46,17 @@ export default function ModelRoutingForm({ profiles, draft, onChange, onSave, on
         <datalist id={`${id}-${role}-models`}>{modelList.map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}</datalist>
       </div>
         </div>
-      </details>
+      </div>
     </div>;
   };
   return <form onSubmit={(event) => { event.preventDefault(); onSave(); }} className="admin-routing-panel" aria-label={t("admin.advancedRouting")}>
     <p className="admin-help admin-defaults-help">{t("admin.routingHelp")}</p>
     <fieldset disabled={busy || !profiles.length}>
-      {pair("fast", t("admin.quickRole"))}
-      <div style={{ marginTop: 18 }}>{pair("fallback", t("admin.backupRole"))}</div>
-      <div className="admin-field" style={{ marginTop: 18 }}>
+      <div className="admin-routing-fields">
+        {pair("fast", t("admin.quickRole"))}
+        {pair("fallback", t("admin.backupRole"))}
+      </div>
+      <div className="admin-field admin-routing-temperature">
         <label htmlFor={`${id}-temperature`}>{t("admin.temperature")}</label>
         <input id={`${id}-temperature`} type="number" min="0" max="2" step="any" value={draft.temperature} onChange={(event) => onChange({ ...draft, temperature: Number(event.target.value) })} required />
         <small>{t("admin.temperatureHelp")}</small>

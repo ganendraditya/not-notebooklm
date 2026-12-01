@@ -2,10 +2,12 @@ import { useState, useMemo } from "react";
 import { Document } from "@/stores/documentStore";
 import { getFileBadgeInfo } from "@/components/RightSidebar/DocumentReaderUtils";
 
+export type SourceSortBy = "date" | "title" | "type";
+
 export function useDocumentSelection(documents: Document[]) {
   const [selectedDocs, setSelectedDocs] = useState<Record<number, boolean>>({});
   
-  const [sortBy, setSortBy] = useState<"date" | "title">("date");
+  const [sortBy, setSortBy] = useState<SourceSortBy>("date");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
   const [activeMenuId, setActiveMenuId] = useState<number | null>(null);
@@ -24,6 +26,10 @@ export function useDocumentSelection(documents: Document[]) {
         const titleA = (a.title || a.filename).toLowerCase();
         const titleB = (b.title || b.filename).toLowerCase();
         cmp = titleA.localeCompare(titleB);
+      } else if (sortBy === "type") {
+        const typeA = getFileBadgeInfo(a.filename, a.has_full_pdf).label;
+        const typeB = getFileBadgeInfo(b.filename, b.has_full_pdf).label;
+        cmp = typeA.localeCompare(typeB);
       } else {
         const dateA = new Date(a.created_at || "").getTime();
         const dateB = new Date(b.created_at || "").getTime();

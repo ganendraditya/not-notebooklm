@@ -18,9 +18,12 @@ import { QueuedPromptsList } from "./input/QueuedPromptsList";
 import { TargetedSourceBadge } from "./input/TargetedSourceBadge";
 import { AttachmentPreviewList, type Attachment } from "./input/AttachmentPreviewList";
 import { ALLOWED_ATTACHMENT_EXTS } from "./input/fileUtils";
-import { useChatStore } from "@/stores/chatStore";
 import { chatRequiresModel } from "@/lib/new-chat-models";
-import { ModelRequiredError } from "@/lib/workspace-models";
+import { hasUnavailableChatModel, ModelRequiredError } from "@/lib/workspace-models";
+import { ModelSwitcher } from "./ModelSwitcher";
+import { ComposerMoreActions } from "./ComposerMoreActions";
+import { calculateCount } from "@/hooks/search/useSearchFilter";
+import { useChatStore } from "@/stores/chatStore";
 
 export type { Attachment };
 
@@ -74,13 +77,16 @@ export const ChatInputBox = memo(function ChatInputBox({
   useEffect(() => { currentChatId.current = chatId; }, [chatId]);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useChatStore((state) => state.modelRequiredChatIds);
-  const needsModel = chatRequiresModel(chatId);
   const availableModels = useChatStore((state) => state.availableModels);
   const modelCatalogStatus = useChatStore((state) => state.modelCatalogStatus);
+  const session = useChatStore((state) => state.sessions.find((item) => item.id === chatId));
+  const needsModel = chatRequiresModel(chatId) || (modelCatalogStatus === "ready" && hasUnavailableChatModel(availableModels, session));
   const [storageWarningFile, setStorageWarningFile] = useState<{ filename: string; size: number } | null>(null);
   const [containerWidth, setContainerWidth] = useState(760);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const moreActionsRef = useRef<HTMLButtonElement>(null);
+  const compactActions = containerWidth < 480;
   const activeUploadControllersRef = useRef<Map<string, AbortController>>(new Map());
   const attachmentsRef = useRef<Attachment[]>([]);
   attachmentsRef.current = attachments;
@@ -415,7 +421,7 @@ export const ChatInputBox = memo(function ChatInputBox({
     const query = input.trim();
     if (!query && attachments.length === 0) return;
     if (!availableModels.length && needsModel) { setModelRequired(true); return; }
-    if (needsModel && onEnsureChatSession) {
+    if ((needsModel || (session?.model && modelCatalogStatus === "loading")) && onEnsureChatSession) {
       preparationLock.current = true; setPreparing(true);
       try {
         const preparedId = await onEnsureChatSession(undefined, true);
@@ -476,9 +482,9 @@ export const ChatInputBox = memo(function ChatInputBox({
 
     const readyAttachments = attachments.filter(a => !a.isUploading && Boolean(a.url));
     onSubmit(finalMessage, readyAttachments.length > 0 ? readyAttachments : undefined);
-    setInput((current) => current === input ? "" : current);
+    setInput("");
     attachments.forEach(a => revokeBlobUrl(a.previewUrl));
-    setAttachments((current) => current.filter((attachment) => !attachments.includes(attachment)));
+    setAttachments([]);
     onClearTargetedSource?.();
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
@@ -562,7 +568,6 @@ export const ChatInputBox = memo(function ChatInputBox({
 
         <textarea
           id="chat-input-textarea"
-          disabled={preparing}
           ref={textareaRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -579,14 +584,14 @@ export const ChatInputBox = memo(function ChatInputBox({
         />
 
         {/* Bottom Actions Row */}
-        <div className="flex items-center justify-between gap-1.5 pt-2 px-1 w-full min-w-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 pt-2 px-1 w-full min-w-0">
           {/* Left: File Attach Button */}
-          <div className="flex items-center gap-1 min-w-0">
+          <div className="flex items-center shrink-0">
             <Tooltip content={t('chat.attachTitle')} side="top">
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="p-1.5 rounded-full text-app-text-muted hover:text-app-text hover:bg-app-item-hover transition-colors shrink-0 cursor-pointer"
+                 className="h-11 w-11 sm:h-8 sm:w-8 pointer-coarse:h-11 pointer-coarse:w-11 flex items-center justify-center rounded-full text-app-text-muted hover:text-app-text hover:bg-app-item-hover transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-app-text"
                 aria-label={t('chat.attachTitle')}
               >
                 <Plus size={20} />
@@ -602,34 +607,43 @@ export const ChatInputBox = memo(function ChatInputBox({
             />
           </div>
 
-          {/* Right: Filter, Sources Badge, and Send/Stop Button */}
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 ml-1">
+          <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-1.5">
+            <ModelSwitcher backendUrl={backendUrl} activeChatId={chatId ?? null} />
+            {compactActions && <ComposerMoreActions
+              triggerRef={moreActionsRef}
+              filterCount={calculateCount(filter)}
+              documentsCount={documentsCount}
+              onOpenFilter={() => setIsFilterOpen(true)}
+              onToggleSources={onToggleRightSidebar}
+            />}
             <SearchFilterPopover
               isOpen={isFilterOpen}
               onClose={() => setIsFilterOpen(false)}
               onToggle={() => setIsFilterOpen(prev => !prev)}
               filter={filter}
               onApplyFilter={setFilter}
+              hideTrigger={compactActions}
+              returnFocusRef={compactActions ? moreActionsRef : undefined}
             />
 
-            <Tooltip content={t('chat.sourcesCount').replace('{count}', documentsCount.toString())} side="top">
+            {!compactActions && <Tooltip content={t('chat.sourcesCount').replace('{count}', documentsCount.toString())} side="top">
               <button 
                 type="button"
                 onClick={onToggleRightSidebar}
-                className="relative px-3 py-1.5 rounded-full bg-app-item-hover hover:bg-app-item-active text-app-text text-xs font-medium border border-app-border transition-colors cursor-pointer shrink-0 flex items-center justify-center gap-1.5"
+                className="relative h-11 sm:h-8 pointer-coarse:h-11 rounded-full bg-app-item-hover hover:bg-app-item-active text-app-text text-xs font-medium border border-app-border transition-colors cursor-pointer shrink-0 flex items-center justify-center gap-1.5 px-3 focus-visible:outline-2 focus-visible:outline-app-text"
                 aria-label={t('chat.sourcesCount').replace('{count}', documentsCount.toString())}
               >
                 <FileText size={15} className="text-blue-500 fill-blue-500/20 shrink-0" />
                 <span>{t('chat.sourcesCount').replace('{count}', documentsCount.toString())}</span>
               </button>
-            </Tooltip>
+            </Tooltip>}
 
             {isLoading && onStopGeneration ? (
               <Tooltip content={t('chat.stopTitle')} side="top">
                 <button
                   type="button"
                   onClick={onStopGeneration}
-                  className="p-2 rounded-full bg-app-text text-app-bg hover:opacity-90 transition-all cursor-pointer shadow-md flex items-center justify-center shrink-0"
+                  className="h-11 w-11 sm:h-8 sm:w-8 pointer-coarse:h-11 pointer-coarse:w-11 rounded-full bg-app-text text-app-bg hover:opacity-90 transition-colors cursor-pointer shadow-md flex items-center justify-center shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-text"
                   aria-label={t('chat.stopTitle')}
                 >
                   <Square size={16} className="fill-current" />
@@ -641,7 +655,7 @@ export const ChatInputBox = memo(function ChatInputBox({
                   type="button"
                   onClick={handleSend}
                   disabled={(!input.trim() && attachments.length === 0) || preparing || isUploading || attachments.some(a => a.isUploading)}
-                  className="p-2 rounded-full bg-app-text text-app-bg hover:opacity-90 disabled:opacity-30 disabled:hover:opacity-30 transition-all cursor-pointer disabled:cursor-not-allowed shadow-md flex items-center justify-center shrink-0"
+                  className="h-11 w-11 sm:h-8 sm:w-8 pointer-coarse:h-11 pointer-coarse:w-11 rounded-full bg-app-text text-app-bg hover:opacity-90 disabled:opacity-30 disabled:hover:opacity-30 transition-colors cursor-pointer disabled:cursor-not-allowed shadow-md flex items-center justify-center shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-text"
                   aria-label={t('chat.sendTitle')}
                 >
                   <ArrowUp size={18} strokeWidth={2.5} />

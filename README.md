@@ -323,6 +323,8 @@ cp backend/.env.example backend/.env
 ```
 The application reads configuration through standard environment variables. If you prefer managing credentials without plaintext `.env` files, `./start.sh` (Linux/macOS) and `.\start.ps1` (Windows) feature automatic CLI detection and parity for both [Doppler](https://www.doppler.com) and [Infisical](https://infisical.com) (auto-detects active vault sessions or supports explicit wrappers like `doppler run -- ./start.sh` or `infisical run -- ./start.sh`).
 
+When launching the backend directly with Infisical, set `INFISICAL_INJECTED=1`. To return to local configuration, restart the backend without vault runtime markers. Restarting does not delete an existing `.env` file.
+
 ---
 
 ## Architecture & Tech Stack

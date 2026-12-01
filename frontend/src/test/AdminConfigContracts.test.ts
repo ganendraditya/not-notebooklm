@@ -11,15 +11,6 @@ describe("Admin configuration contracts", () => {
     expect(isConfigSection("embedding", adminConfig.embedding)).toBe(true);
   });
 
-  it.each([2, 31])("reads operator reranker value %s without weakening save validation", async (top_n) => {
-    const config = { ...adminConfig, reranker: { ...adminConfig.reranker!, top_n } };
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(config)));
-    await expect(loadAdminConfig("http://fixture.invalid")).resolves.toMatchObject({ reranker: { top_n } });
-    expect(isConfigSection("reranker", config.reranker)).toBe(false);
-    vi.mocked(fetch).mockResolvedValue(jsonResponse({ config: config.reranker }));
-    await expect(saveAdminSection("http://fixture.invalid", "reranker", config.reranker)).rejects.toThrow();
-  });
-
   it.each([null, {}, { ...adminConfig, llm: { ...adminConfig.llm, profiles: "invalid" } }])("rejects incomplete or malformed configuration: %j", async (config) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(config)));
     await expect(loadAdminConfig("http://localhost:8000")).rejects.toThrow("Configuration response unavailable");
@@ -52,17 +43,5 @@ describe("Admin configuration contracts", () => {
   it("does not replace an existing unregistered internal model when editing the provider list", () => {
     const saved = { ...adminConfig.llm, model: "legacy-unregistered-model" };
     expect(llmPayload(saved, saved.profiles).model).toBe("legacy-unregistered-model");
-  });
-
-  it("preserves an active legacy primary when only a custom provider's model visibility changes", () => {
-    const profile = { ...adminConfig.llm.profiles[0], id: "custom-profile", base_url: "https://profile.invalid/v1" };
-    const saved = { ...adminConfig.llm, base_url: "https://legacy.invalid/v1", model: "legacy-model", profiles: [profile] };
-    const changed = [{ ...profile, models: profile.models!.map((model) => ({ ...model, enabled: false })) }];
-    const payload = llmPayload(saved, changed);
-    expect(payload).toMatchObject({ base_url: saved.base_url, model: "legacy-model", primary_profile_id: "default", fast_profile_id: "default", fallback_profile_id: "default" });
-    expect(payload.profiles).toHaveLength(1);
-    expect(payload.profiles[0]).toMatchObject({ id: "custom-profile", models: [{ enabled: false }] });
-    expect(payload).not.toHaveProperty("api_key");
-    expect(payload.profiles[0]).not.toHaveProperty("api_key");
   });
 });

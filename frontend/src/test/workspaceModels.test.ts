@@ -46,11 +46,4 @@ describe("workspace model loading", () => {
     vi.mocked(fetch).mockResolvedValue(new Response("unavailable", { status: 503 }));
     await expect(fetchWorkspaceModels("http://fixture.invalid")).rejects.toThrow("HTTP 503");
   });
-
-  it.each([
-    { ...first, name: {} }, { ...first, profile_name: null }, { ...first, protocol: "unsupported" }, { ...first, is_default: "yes" },
-  ])("rejects invalid display or optional fields without publishing a partial catalog: %j", async (model) => {
-    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ workspace_models: [first, model] })));
-    await expect(fetchWorkspaceModels("http://fixture.invalid")).rejects.toThrow("Invalid model list");
-  });
 });

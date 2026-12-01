@@ -70,7 +70,7 @@ export function llmPayload(saved: AdminConfig["llm"], profiles: GatewayProfile[]
     fast_profile_id: routing.fast_profile_id || primaryId,
     fallback_profile_id: routing.fallback_profile_id || primaryId,
     fallback_model: routing.fallback_model || null,
-    base_url: primary?.base_url ?? saved.base_url,
+    base_url: profiles.length ? primary?.base_url ?? saved.base_url : "",
     ...(primary && credentials[primary.id]?.trim() ? { api_key: credentials[primary.id].trim() } : {}),
     profiles: profiles.map((profile) => ({
       id: profile.id,

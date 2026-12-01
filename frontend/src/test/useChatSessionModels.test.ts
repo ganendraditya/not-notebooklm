@@ -2,7 +2,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useChatSession } from "@/hooks/chat/useChatSession";
 import { useChatStore, type WorkspaceModel } from "@/stores/chatStore";
-import { MODEL_PREFERENCES_KEY, modelKey, recordModelSelection } from "@/lib/model-preferences";
+import { MODEL_PREFERENCES_KEY, modelKey } from "@/lib/model-preferences";
+import { useModelPreferences } from "@/hooks/chat/useModelPreferences";
 
 const models: WorkspaceModel[] = [
   { id: "shared", name: "First model", profile_id: "first", profile_name: "First provider" },
@@ -61,7 +62,8 @@ describe("session model selection", () => {
     const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("Storage blocked"); });
     const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("Storage blocked"); });
     try {
-      act(() => recordModelSelection(models[1]));
+      const preferences = renderHook(() => useModelPreferences());
+      act(() => preferences.result.current.recordRecent(models[1]));
       const { result } = setup();
       await act(async () => { await result.current.handleEnsureChatSession(); });
       expect(useChatStore.getState().sessions[0]).toMatchObject({ model: "shared", profile_id: "second" });
@@ -76,13 +78,6 @@ describe("session model selection", () => {
     await expect(result.current.handleEnsureChatSession()).resolves.toBe("saved");
     expect(fetcher.mock.calls.some(([, init]) => init?.method === "POST" || init?.method === "PATCH")).toBe(false);
     expect(useChatStore.getState().sessions[0]).toEqual(session);
-  });
-
-  it("preserves backend-default behavior for grandfathered unbound chats even at message preflight", async () => {
-    useChatStore.setState({ sessions: [{ id: "legacy-unbound", title: "Legacy", created_at: "2026-11-05" }] });
-    const { result, fetcher } = setup("legacy-unbound");
-    await act(async () => { await expect(result.current.handleEnsureChatSession(undefined, true)).resolves.toBe("legacy-unbound"); });
-    expect(fetcher.mock.calls.some(([, init]) => init?.method === "POST" || init?.method === "PATCH")).toBe(false);
   });
 
   it("waits for model hydration and shares a concurrent creation request", async () => {

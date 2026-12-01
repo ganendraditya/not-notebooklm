@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { AdminConfig } from "@/types/admin";
 import { saveAdminSection, type ConfigUpdate } from "@/lib/admin-api";
 import { useTranslation } from "@/lib/i18n";
-import { FormActions, SectionRecovery, SecretField, TestFeedback, useDraftGuard, useExplicitTest, usePersistenceFeedback, type Feedback } from "./AdminForms";
+import { AdminSelect, FormActions, SectionRecovery, SecretField, TestFeedback, useDraftGuard, useExplicitTest, usePersistenceFeedback, type Feedback } from "./AdminForms";
 import { useConfigRecovery } from "./useConfigRecovery";
 
 const storageDraft = (config: AdminConfig["storage"]) => ({
@@ -46,15 +46,17 @@ export default function StorageTab({ config, backendUrl, onSaved }: { config: Ad
     <div className="admin-section-heading"><div><h2>{t("admin.storageLocation")}</h2><p className="admin-help">{t("admin.storageLocationHelp")}</p></div></div>
       <SectionRecovery recovery={recovery} />
       <fieldset disabled={busy || recovery.reloading}>
-        <div className="admin-field admin-service-choice">
-          <label htmlFor="storage-type">{t("admin.storageType")}</label>
-          <select id="storage-type" value={draft.storage_type} onChange={(event) => update("storage_type", event.target.value as "local" | "s3")}>
-            <option value="local">{t("admin.localStorage")}</option><option value="s3">{t("admin.s3Storage")}</option>
-          </select>
+        <div className="admin-grid">
+          <div className="admin-field admin-service-choice">
+            <label htmlFor="storage-type">{t("admin.storageType")}</label>
+            <AdminSelect id="storage-type" value={draft.storage_type} onChange={(event) => update("storage_type", event.target.value as "local" | "s3")}>
+              <option value="local">{t("admin.localStorage")}</option><option value="s3">{t("admin.s3Storage")}</option>
+            </AdminSelect>
+          </div>
+          {draft.storage_type === "s3" && <div className="admin-field"><label htmlFor="storage-endpoint">{t("admin.storageEndpoint")}</label><input id="storage-endpoint" type="url" required value={draft.s3_endpoint} onChange={(event) => update("s3_endpoint", event.target.value)} /></div>}
         </div>
         {draft.storage_type === "s3" ? <>
           <div className="admin-grid admin-field-group">
-            <div className="admin-field admin-wide"><label htmlFor="storage-endpoint">{t("admin.storageEndpoint")}</label><input id="storage-endpoint" type="url" required value={draft.s3_endpoint} onChange={(event) => update("s3_endpoint", event.target.value)} /></div>
             <div className="admin-field"><label htmlFor="storage-bucket">{t("admin.bucket")}</label><input id="storage-bucket" required value={draft.s3_bucket} onChange={(event) => update("s3_bucket", event.target.value)} /></div>
             <div className="admin-field"><label htmlFor="storage-region">{t("admin.region")}</label><input id="storage-region" value={draft.s3_region} onChange={(event) => update("s3_region", event.target.value)} /></div>
           </div>
@@ -62,11 +64,11 @@ export default function StorageTab({ config, backendUrl, onSaved }: { config: Ad
             <SecretField id="storage-access-key" label={t("admin.accessKey")} value={draft.s3_access_key} onChange={(value) => update("s3_access_key", value)} configured={!!saved.s3_access_key_masked} />
             <SecretField id="storage-secret-key" label={t("admin.secretKey")} value={draft.s3_secret_key} onChange={(value) => update("s3_secret_key", value)} configured={saved.has_s3_secret} />
           </div>
-          <details className="admin-disclosure admin-test-disclosure"><summary>{t("admin.optionalBucketTest")}</summary><div className="admin-disclosure-content">
+          <div className="admin-inline-test">
             <p className="admin-help">{t("admin.bucketTestHelp")}</p>
             <div className="admin-actions"><button className="admin-button" type="button" disabled={test.pending || !draft.s3_endpoint || !draft.s3_bucket} onClick={() => test.run(body())}>{t("admin.testBucket")}</button></div>
             <TestFeedback result={test.result} pending={test.pending} />
-          </div></details>
+          </div>
         </> : <p className="admin-help admin-field-note">{t("admin.backendLocalStorage")}</p>}
         <p className="admin-notice admin-warning">{t("admin.storageNoMigration")}</p>
       </fieldset>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "System configuration - NotbookLM",
-  description: "Configure model connections, file storage, and document search. Inspect configuration sources and system status.",
+  description: "Configure model connections, file storage, and document search. Inspect configuration sources.",
 };
 
 export default function AdminLayout({

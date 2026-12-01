@@ -35,6 +35,14 @@ export interface SessionExecutionStatus {
 
 export type MessageRole = "user" | "assistant" | "system";
 
+export interface AnswerGeneration {
+  id: string;
+  variant_index: number;
+  selected_model: string | null;
+  duration_ms: number | null;
+  completed_at: string | null;
+}
+
 export interface ChatMessage {
   role: MessageRole;
   content: string;
@@ -43,6 +51,7 @@ export interface ChatMessage {
   variants?: string[];
   active_variant_index?: number;
   isStreaming?: boolean;
+  generations?: AnswerGeneration[];
 }
 
 interface ChatStore {

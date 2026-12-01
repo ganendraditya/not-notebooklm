@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, StrictInt, StrictStr
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, StrictStr
 from typing import List, Optional
 from datetime import datetime
 
@@ -40,6 +40,23 @@ class AttachmentModel(BaseModel):
     filename: str
     url: str
 
+class AnswerGenerationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    variant_index: int = 0
+    selected_model: str | None = None
+    duration_ms: int | None = None
+    completed_at: datetime | None = None
+
+
+class AnswerCompletionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    duration_ms: StrictInt = Field(ge=0, le=604800000)
+    completed_at: AwareDatetime
+
+
 class ChatMessageResponse(BaseModel):
     model_config = {"from_attributes": True}
     role: str
@@ -48,6 +65,7 @@ class ChatMessageResponse(BaseModel):
     attachments: Optional[List[AttachmentModel]] = None
     variants: Optional[List[str]] = None
     active_variant_index: Optional[int] = 0
+    generations: List[AnswerGenerationResponse] = Field(default_factory=list)
 
 
 class ChatSourceSnapshotItem(BaseModel):

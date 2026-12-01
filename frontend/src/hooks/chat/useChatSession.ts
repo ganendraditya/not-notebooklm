@@ -3,7 +3,7 @@ import { type ChatSession, type ChatMessage, type WorkspaceModel, useChatStore }
 import { type Document, type PendingSourceItem, type TargetedSource } from "@/stores/documentStore";
 import { type ChatJobState } from "./useChatStream";
 import { formatDefaultSessionTitle } from "@/lib/utils";
-import { fetchWorkspaceModels, ModelRequiredError, resolveNewChatModel } from "@/lib/workspace-models";
+import { fetchWorkspaceModels, hasUnavailableChatModel, ModelRequiredError, resolveNewChatModel } from "@/lib/workspace-models";
 import { syncRememberedModelSelection } from "@/lib/model-preferences";
 import { chatRequiresModel, setChatRequiresModel } from "@/lib/new-chat-models";
 import { pendingChatModelUpdate, persistChatModel } from "@/lib/chat-model-binding";
@@ -227,14 +227,19 @@ export function useChatSession(
     // Fast path: session already active (check both ref and state)
     const existingId = activeChatIdRef.current || activeChatId;
     if (existingId) {
-      if (requireModel) await pendingChatModelUpdate(existingId);
-      if (requireModel && chatRequiresModel(existingId)) {
+      if (requireModel) {
+        await pendingChatModelUpdate(existingId);
         await modelsRequestRef.current;
-        const { availableModels, pendingNewChatModel } = useChatStore.getState();
-        const selected = resolveNewChatModel(availableModels, syncRememberedModelSelection(), pendingNewChatModel);
-        if (!selected) throw new ModelRequiredError();
-        await persistChatModel(backendUrl, existingId, selected);
-        useChatStore.getState().setPendingNewChatModel(null);
+        const { availableModels, modelCatalogStatus, sessions, pendingNewChatModel } = useChatStore.getState();
+        const session = sessions.find((item) => item.id === existingId);
+        const requiresModel = chatRequiresModel(existingId);
+        const staleBinding = modelCatalogStatus === "ready" && hasUnavailableChatModel(availableModels, session);
+        if (requiresModel || staleBinding) {
+          const selected = resolveNewChatModel(availableModels, syncRememberedModelSelection(), requiresModel ? pendingNewChatModel : null);
+          if (!selected) throw new ModelRequiredError();
+          await persistChatModel(backendUrl, existingId, selected);
+          if (requiresModel) useChatStore.getState().setPendingNewChatModel(null);
+        }
       }
       return existingId;
     }

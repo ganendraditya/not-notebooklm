@@ -27,7 +27,7 @@ function Harness({ accepted }: { accepted: (message: string) => void }) {
   const session = useChatSession("http://fixture.invalid", store.sessions, store.setSessions, store.activeChatId, store.setActiveChatId,
     vi.fn(), vi.fn(), store.setMessages, vi.fn(), vi.fn(), store.setQueuedPrompts, store.setIsLoading, store.setActiveStatus,
     vi.fn(), store.updateSessionsList, vi.fn(), active);
-  return <I18nProvider><ModelSwitcher backendUrl="http://fixture.invalid" activeChatId={store.activeChatId} />
+  return <I18nProvider>
     <ChatInputBox chatId={store.activeChatId} backendUrl="http://fixture.invalid" onEnsureChatSession={session.handleEnsureChatSession} onSubmit={accepted} />
   </I18nProvider>;
 }
@@ -117,14 +117,14 @@ it("serializes saved-model selection so an older response cannot overwrite a lat
   vi.stubGlobal("fetch", fetcher);
   render(<I18nProvider><ModelSwitcher backendUrl="http://fixture.invalid" activeChatId="saved" /></I18nProvider>);
   fireEvent.click(screen.getByRole("button", { name: /Model A/ }));
-  fireEvent.click(screen.getByRole("menuitem", { name: /Model B/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Use Model B/ }));
   expect(screen.getByRole("button", { name: /Model B/ })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: /Model B/ }));
-  expect(screen.queryByRole("menuitem", { name: /Model C/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Use Model C/ })).not.toBeInTheDocument();
   await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
   await act(async () => finish(jsonResponse({})));
   fireEvent.click(screen.getByRole("button", { name: /Model B/ }));
-  fireEvent.click(screen.getByRole("menuitem", { name: /Model C/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Use Model C/ }));
   await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
   await act(async () => finish(jsonResponse({})));
   expect(useChatStore.getState().lastSelectedModelKey).toBe(modelKey(models[2]));
@@ -175,7 +175,7 @@ it.each([200, 503])("waits for picker binding before accepting a new source-only
   render(<Harness accepted={accepted} />);
   await waitFor(() => expect(useChatStore.getState().modelCatalogStatus).toBe("ready"));
   fireEvent.click(screen.getByRole("button", { name: /Model A/ }));
-  fireEvent.click(screen.getByRole("menuitem", { name: /Model B/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Use Model B/ }));
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Keep until binding succeeds" } });
   fireEvent.click(screen.getByRole("button", { name: /send/i }));
   await waitFor(() => expect(fetcher.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1));

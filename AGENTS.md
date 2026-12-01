@@ -1,15 +1,7 @@
 <!-- antislop:start -->
 ## antislop
-For UI, copy, people, mobile layout, or code comments work:
-1. Read `DESIGN.md` for visual direction, typography, color palette, and dials.
-2. Load the corresponding antislop skill as the quality filter:
-   - Core filter, always on: `antislop`
-   - UI / visual: `antislop-ui`
-   - Copy & text: `antislop-copywriting`
-   - People: `antislop-human`
-   - Mobile / responsive: `antislop-layoutmobile`
-   - Code comments: `antislop-code`
-Before starting, ask the user when antislop applies: during the work, or after it is done.
+For UI work, read `DESIGN.md` and load `antislop` and `antislop-ui`. Apply the checks for accessibility and responsive behavior where relevant.
+Before starting, ask whether to apply Antislop during the work or as a review afterward.
 <!-- antislop:end -->
 
 ## Core Software Engineering Principles (Architecture & Code Quality)
