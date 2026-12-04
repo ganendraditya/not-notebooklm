@@ -108,6 +108,8 @@
   /* App Specific Semantic Tokens (Light Mode - NotebookLM Clean Canvas) */
   --app-bg: #f9f9fb;
   --app-sidebar: #f3f3f6;
+  --app-sidebar-width: 260px;
+  --app-sidebar-header-height: 52px;
   --app-surface: #ffffff;
   --app-card: #ffffff;
   --app-card-hover: #f1f2f5;

@@ -12,8 +12,6 @@ afterEach(() => vi.unstubAllGlobals());
 const renderModels = (config = adminConfig.llm) => render(<I18nProvider><LLMTab config={config} backendUrl="http://localhost:8000" onSaved={vi.fn()} /></I18nProvider>);
 const openProvider = () => fireEvent.click(screen.getByRole("button", { name: "Fixture connection" }));
 const openDefaults = () => {
-  fireEvent.click(screen.getByText("Quick tasks, backup & sampling"));
-  fireEvent.click(screen.getAllByText("Enter a model ID manually")[0]);
 };
 
 describe("Models drafts, BYOK and isolated configuration writes", () => {
@@ -83,7 +81,6 @@ describe("Models drafts, BYOK and isolated configuration writes", () => {
     fireEvent.change(within(dialog).getByLabelText("Provider name"), { target: { value: "New connection" } });
     fireEvent.change(within(dialog).getByLabelText("Base URL"), { target: { value: "https://new.invalid/v1" } });
     fireEvent.change(within(dialog).getByLabelText("API key"), { target: { value: "fixture-key" } });
-    fireEvent.click(within(dialog).getByText("Test connection (optional)"));
     fireEvent.change(within(dialog).getByLabelText("Model ID to test"), { target: { value: "test-model" } });
     expect(fetcher).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Test connection" }));
@@ -105,7 +102,6 @@ describe("Models drafts, BYOK and isolated configuration writes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit connection" }));
     expect(screen.getByLabelText("API key")).toHaveValue("");
     expect(screen.getByRole("button", { name: "Show the newly entered key" })).toBeDisabled();
-    fireEvent.click(screen.getByText("Test connection (optional)"));
     fireEvent.change(screen.getByLabelText("Model ID to test"), { target: { value: "answer-model" } });
     fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
     await screen.findByText("The test request succeeded.");
@@ -125,7 +121,6 @@ describe("Models drafts, BYOK and isolated configuration writes", () => {
     const { fetcher } = serveAdmin(); let resolve!: (response: Response) => void;
     fetcher.mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
     renderModels(); openProvider(); fireEvent.click(screen.getByRole("button", { name: "Edit connection" }));
-    fireEvent.click(screen.getByText("Test connection (optional)"));
     fireEvent.change(screen.getByLabelText("Model ID to test"), { target: { value: "answer-model" } });
     fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
@@ -152,7 +147,6 @@ describe("Models drafts, BYOK and isolated configuration writes", () => {
     serveAdmin(); renderModels(); openProvider(); fireEvent.click(screen.getByRole("button", { name: "Edit connection" }));
     fireEvent.change(screen.getByLabelText("Protocol"), { target: { value: "anthropic" } });
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "fixture-key" } });
-    fireEvent.click(screen.getByText("Test connection (optional)"));
     fireEvent.change(screen.getByLabelText("Model ID to test"), { target: { value: "custom-alias" } });
     expect(screen.getByRole("button", { name: "Test connection" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Save connection" })).toBeEnabled();
@@ -175,10 +169,12 @@ describe("Models drafts, BYOK and isolated configuration writes", () => {
     fireEvent.change(screen.getByLabelText("Display name (optional)"), { target: { value: "Renamed" } });
     fireEvent.click(screen.getByRole("button", { name: "Save label" }));
     await screen.findByText("Renamed", { selector: "span" });
+    await waitFor(() => expect(screen.queryByLabelText("Model identifier")).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Add model" }));
     fireEvent.change(screen.getByLabelText("Model identifier"), { target: { value: "another-model" } });
     fireEvent.click(screen.getAllByRole("button", { name: "Add model" }).at(-1)!);
     await screen.findByRole("checkbox", { name: "Show another-model in model picker" });
+    await waitFor(() => expect(screen.queryByLabelText("Model identifier")).not.toBeInTheDocument());
     expect(fetcher.mock.calls.every(([, init]) => JSON.parse(String(init?.body)).model === "answer-model" && JSON.parse(String(init?.body)).fast_model === "quick-model")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "All providers" }));
     fireEvent.click(screen.getByRole("button", { name: "Save routing" }));
@@ -214,6 +210,20 @@ describe("Models drafts, BYOK and isolated configuration writes", () => {
     await screen.findByText(/Update your Doppler project/);
     expect(screen.queryByRole("button", { name: "Fixture connection" })).not.toBeInTheDocument();
     expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toMatchObject({ primary_profile_id: "second", fast_profile_id: "second", fallback_profile_id: "second", model: "answer-model" });
+  });
+
+  it("can remove the last provider after confirmation and shows the empty state", async () => {
+    const { fetcher } = serveAdmin();
+    renderModels();
+    openProvider();
+    fireEvent.click(screen.getByRole("button", { name: "Remove provider" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Chat generation will be unavailable");
+    expect(fetcher).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Add provider" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Fixture connection" })).not.toBeInTheDocument();
+    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toMatchObject({ profiles: [], base_url: "", model: "", fast_model: "", fallback_model: null });
   });
 
   it("reuses the same new-connection identity after a write applied but its response was lost", async () => {

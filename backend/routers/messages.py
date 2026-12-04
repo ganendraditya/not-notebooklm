@@ -6,10 +6,11 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from database import get_db, ChatSession, ChatMessage, commit_with_retry, get_utc_now
+from database import AnswerGeneration, get_db, ChatSession, ChatMessage, commit_with_retry, get_utc_now
 from utils.streaming import create_sse_stream_response, SSEStreamEmitter
 from rag.pipelines.source_rename_pipeline import SourceRenameCommand, SourceRenameReply
 from services.chat_message_service import add_assistant_message
+from services.answer_metadata_service import complete_answer_generation, format_answer_generation, new_answer_generation
 from services.source_rename_service import persist_chat_source_rename, persist_source_rename_reply
 import models
 import rag
@@ -34,12 +35,14 @@ def extract_chat_history_from_db_messages(messages: List[ChatMessage]) -> List[d
     return history
 
 
-def save_stream_assistant_response(chat_id: str, resp_text: str) -> None:
+def save_stream_assistant_response(
+    chat_id: str, resp_text: str, *, generation: models.AnswerGenerationResponse | None = None,
+) -> None:
     """Single Source of Truth: Persists newly streamed assistant response with default variant."""
     from database import SessionLocal
     bg_db = SessionLocal()
     try:
-        add_assistant_message(bg_db, chat_id, resp_text)
+        add_assistant_message(bg_db, chat_id, resp_text, generation=generation)
         commit_with_retry(bg_db)
     finally:
         bg_db.close()
@@ -58,6 +61,7 @@ def persist_rag_response(
     response: str | SourceRenameReply | SourceRenameCommand,
     *,
     persist_text_response: bool = True,
+    generation: models.AnswerGenerationResponse | None = None,
 ):
     if isinstance(response, SourceRenameReply):
         if not persist_text_response:
@@ -67,13 +71,13 @@ def persist_rag_response(
 
         db = SessionLocal()
         try:
-            return persist_source_rename_reply(db, chat_id, response.response), None
+            return persist_source_rename_reply(db, chat_id, response.response, generation=generation), None
         finally:
             db.close()
 
     if not isinstance(response, SourceRenameCommand):
         if persist_text_response:
-            save_stream_assistant_response(chat_id, response)
+            save_stream_assistant_response(chat_id, response, generation=generation)
         return response, None
 
     if not persist_text_response:
@@ -94,6 +98,7 @@ def persist_rag_response(
             success_response=response.success_response,
             conflict_response=response.conflict_response,
             unchanged_response=response.unchanged_response,
+            generation=generation,
         )
         return result.response, asdict(result.event) if result.event else None
     finally:
@@ -105,12 +110,31 @@ async def emit_source_rename_event(emitter: SSEStreamEmitter, event: dict | None
         await emitter.emit_event({"type": "source_renamed", **event})
 
 
+def snapshot_answer_generation(chat: ChatSession) -> models.AnswerGenerationResponse:
+    from rag.llm_factory import _resolve_tier_credentials
+
+    selected_model = (chat.model or "").strip() or _resolve_tier_credentials()[2]
+    return new_answer_generation(selected_model)
+
+
+@router.put("/chats/{chat_id}/generations/{generation_id}/completion", response_model=models.AnswerGenerationResponse)
+def acknowledge_answer_completion(
+    chat_id: str, generation_id: str, completion: models.AnswerCompletionRequest,
+    db: Session = Depends(get_db),
+):
+    try:
+        return complete_answer_generation(db, chat_id, generation_id, completion)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @router.post("/chats/{chat_id}/message/stream")
 @router.post("/chats/{chat_id}/message_stream")
 async def send_message_stream(chat_id: str, query: models.ChatQuery, db: Session = Depends(get_db)):
     chat = db.query(ChatSession).filter(ChatSession.id == chat_id).first()
     if not chat:
         raise HTTPException(status_code=404, detail="Chat not found")
+    generation = snapshot_answer_generation(chat)
         
     attachments_str = None
     if query.attachments:
@@ -186,7 +210,7 @@ async def send_message_stream(chat_id: str, query: models.ChatQuery, db: Session
         )
 
         is_source_rename = isinstance(rag_response, (SourceRenameReply, SourceRenameCommand))
-        resp_text, source_rename_event = persist_rag_response(chat_id, rag_response)
+        resp_text, source_rename_event = persist_rag_response(chat_id, rag_response, generation=generation)
         await emit_source_rename_event(emitter, source_rename_event)
 
         # Fallback if response was very short (< 80 chars) and title task hasn't started yet
@@ -244,7 +268,8 @@ async def send_message_stream(chat_id: str, query: models.ChatQuery, db: Session
                 "content": resp_text,
                 "created_at": get_utc_now().isoformat(),
                 "variants": [resp_text],
-                "active_variant_index": 0
+                "active_variant_index": 0,
+                "generations": [generation.model_dump(mode="json")],
             }
         )
 
@@ -258,6 +283,7 @@ async def edit_message_stream(chat_id: str, req: models.EditMessageRequest, db: 
     chat = db.query(ChatSession).filter(ChatSession.id == chat_id).first()
     if not chat:
         raise HTTPException(status_code=404, detail="Chat not found")
+    generation = snapshot_answer_generation(chat)
         
     all_msgs = (
         db.query(ChatMessage)
@@ -303,7 +329,7 @@ async def edit_message_stream(chat_id: str, req: models.EditMessageRequest, db: 
             source_snapshot=req.source_snapshot,
         )
         is_source_rename = isinstance(rag_response, (SourceRenameReply, SourceRenameCommand))
-        resp_text, source_rename_event = persist_rag_response(chat_id, rag_response)
+        resp_text, source_rename_event = persist_rag_response(chat_id, rag_response, generation=generation)
         await emit_source_rename_event(emitter, source_rename_event)
 
         # Asynchronous background memory extraction & contradiction reconciliation on edited turn (Issue #11)
@@ -331,7 +357,8 @@ async def edit_message_stream(chat_id: str, req: models.EditMessageRequest, db: 
                 "content": resp_text,
                 "created_at": get_utc_now().isoformat(),
                 "variants": [resp_text],
-                "active_variant_index": 0
+                "active_variant_index": 0,
+                "generations": [generation.model_dump(mode="json")],
             }
         )
 
@@ -343,6 +370,7 @@ async def regenerate_message_stream(chat_id: str, req: models.RegenerateMessageR
     chat = db.query(ChatSession).filter(ChatSession.id == chat_id).first()
     if not chat:
         raise HTTPException(status_code=404, detail="Chat not found")
+    generation = snapshot_answer_generation(chat)
         
     all_msgs = (
         db.query(ChatMessage)
@@ -407,6 +435,10 @@ async def regenerate_message_stream(chat_id: str, req: models.RegenerateMessageR
                 db_msg.content = resp_text
                 db_msg.variants_json = json.dumps(existing_variants)
                 db_msg.active_variant_index = new_active_idx
+                db_msg.generations.append(AnswerGeneration(
+                    id=generation.id, variant_index=new_active_idx,
+                    selected_model=generation.selected_model,
+                ))
                 
                 bg_chat = bg_db.query(ChatSession).filter(ChatSession.id == chat_id).first()
                 if bg_chat:
@@ -446,7 +478,8 @@ async def regenerate_message_stream(chat_id: str, req: models.RegenerateMessageR
                         "content": resp_text,
                         "created_at": db_msg.created_at.isoformat() if getattr(db_msg, 'created_at', None) is not None else get_utc_now().isoformat(),
                         "variants": existing_variants,
-                        "active_variant_index": new_active_idx
+                        "active_variant_index": new_active_idx,
+                        "generations": [format_answer_generation(item).model_dump(mode="json") for item in db_msg.generations],
                     }
                 )
         finally:

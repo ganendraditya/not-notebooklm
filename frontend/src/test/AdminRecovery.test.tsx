@@ -63,12 +63,12 @@ it.each(["llm", "storage", "embedding", "reranker"] as const)("does not discard 
   await screen.findByRole("button", { name: "Reload saved values" });
   await act(async () => {});
   const nav = screen.getByRole("navigation", { name: "Configuration sections" });
-  expect(within(nav).getByRole("button", { name: "System status" })).toBeDisabled();
-  fireEvent.click(within(nav).getByRole("button", { name: "System status" }));
+  expect(within(nav).getByRole("button", { name: "Configuration source" })).toBeDisabled();
+  fireEvent.click(within(nav).getByRole("button", { name: "Configuration source" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Reload saved values" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Reload saved values" }));
-  await waitFor(() => expect(within(nav).getByRole("button", { name: "System status" })).toBeEnabled());
+  await waitFor(() => expect(within(nav).getByRole("button", { name: "Configuration source" })).toBeEnabled());
 });
 
 it.each(["storage", "embedding", "reranker"] as const)("reconciles an applied-but-unconfirmed %s change before Cancel or another write", async (section) => {

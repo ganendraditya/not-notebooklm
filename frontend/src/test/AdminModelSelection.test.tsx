@@ -23,9 +23,8 @@ describe("Provider-first configuration", () => {
     expect(screen.queryByRole("button", { name: "Edit connection" })).not.toBeInTheDocument();
     expect(screen.queryByText("Model defaults")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Main answer: model ID")).not.toBeInTheDocument();
-    const defaults = screen.getByText("Quick tasks, backup & sampling").closest("details");
-    expect(defaults).not.toHaveAttribute("open");
-    expect(screen.getByRole("button", { name: "Save routing" }).closest("details")).toBe(defaults);
+    const defaults = screen.getByRole("region", { name: "Quick tasks, backup & sampling" });
+    expect(defaults).toContainElement(screen.getByRole("button", { name: "Save routing" }));
     expect(screen.getByRole("button", { name: "Fixture connection" }).compareDocumentPosition(defaults!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(fetcher).not.toHaveBeenCalled();
   });
@@ -36,7 +35,7 @@ describe("Provider-first configuration", () => {
     const { fetcher } = renderModels(config);
     fireEvent.click(screen.getByRole("button", { name: "Other provider" }));
     expect(screen.getByRole("heading", { name: "Other provider" })).toBeInTheDocument();
-    expect(screen.getByText("Models sent through Other provider. List changes save immediately.")).toBeInTheDocument();
+    expect(screen.getByText("Changes to this list save immediately.")).toBeInTheDocument();
     expect(screen.queryByText("Answer model", { selector: "span" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add provider" })).not.toBeInTheDocument();
     expect(fetcher).not.toHaveBeenCalled();
@@ -51,8 +50,9 @@ describe("Provider-first configuration", () => {
     expect(payload.profiles[1].models).toContainEqual({ id: "other-only-model", name: "other-only-model", enabled: true });
     expect(payload.profiles[1].base_url).toBe("https://other.invalid/v1");
     expect(String(fetcher.mock.calls[0][1]?.body)).not.toContain("api_key");
-    await waitFor(() => expect(screen.getByRole("button", { name: "All providers" })).toBeEnabled());
-    fireEvent.click(screen.getByRole("button", { name: "All providers" }));
+    const back = screen.getByRole("button", { name: "All providers" });
+    await waitFor(() => expect(back).toBeEnabled());
+    fireEvent.click(back);
     await waitFor(() => expect(screen.getByRole("button", { name: "Other provider" })).toHaveFocus());
     fireEvent.click(screen.getByRole("button", { name: "Fixture connection" }));
     expect(screen.queryByRole("checkbox", { name: "Show other-only-model in model picker" })).not.toBeInTheDocument();
@@ -95,7 +95,6 @@ describe("Provider-first configuration", () => {
     const config = structuredClone(adminConfig);
     config.llm.profiles.push({ ...config.llm.profiles[0], id: "other", name: "Other provider", models: [{ id: "answer-model", name: "Other answer", enabled: false }] });
     const { fetcher } = renderModels(config);
-    fireEvent.click(screen.getByText("Quick tasks, backup & sampling"));
     fireEvent.click(screen.getByRole("button", { name: "Choose Quick tasks model: quick-model" }));
     const picker = await screen.findByRole("dialog");
     const search = within(picker).getByRole("searchbox", { name: "Search models or connections" });
@@ -118,7 +117,6 @@ describe("Provider-first configuration", () => {
     const unknownId = `custom/${"unregistered-model-".repeat(10)}`;
     config.llm.fast_model = unknownId;
     const { fetcher } = renderModels(config);
-    fireEvent.click(screen.getByText("Quick tasks, backup & sampling"));
     fireEvent.click(screen.getByRole("button", { name: `Choose Quick tasks model: ${unknownId}` }));
     const picker = await screen.findByRole("dialog");
     fireEvent.change(within(picker).getByRole("searchbox"), { target: { value: "no-such-model" } });
@@ -126,7 +124,6 @@ describe("Provider-first configuration", () => {
     fireEvent.click(within(picker).getByRole("button", { name: "Enter a model ID manually" }));
     await waitFor(() => expect(screen.getByLabelText("Quick tasks: model ID")).toHaveFocus());
     expect(screen.getByLabelText("Quick tasks: model ID")).toHaveValue(unknownId);
-    expect(screen.getByLabelText("Quick tasks: model ID").closest("details")).toHaveAttribute("open");
     expect(fetcher).not.toHaveBeenCalled();
   });
 
@@ -163,8 +160,7 @@ describe("Provider-first configuration", () => {
   it("saves without running an optional model test or changing existing routing", async () => {
     const { fetcher } = renderModels();
     fireEvent.click(screen.getByRole("button", { name: "Add provider" }));
-    const testDisclosure = screen.getByText("Test connection (optional)").closest("details");
-    expect(testDisclosure).not.toHaveAttribute("open");
+    expect(screen.getByLabelText("Model ID to test")).toBeVisible();
     fireEvent.change(screen.getByLabelText("Provider name"), { target: { value: "Custom connection" } });
     fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://custom.invalid/v1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save connection" }));

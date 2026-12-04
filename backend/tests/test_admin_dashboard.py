@@ -115,6 +115,22 @@ def test_admin_config_endpoint():
     assert data["embedding"]["hybrid_bm25_enabled"] is True
 
 
+def test_remove_last_provider_disables_legacy_gateway_fallback(monkeypatch):
+    from rag.llm_factory import _resolve_tier_credentials, get_custom_session_llm
+
+    monkeypatch.setenv("LLM_API_KEY", "test-old-key")
+    monkeypatch.setenv("NINEROUTER_API_KEY", "test-legacy-key")
+    monkeypatch.setenv("NINEROUTER_BASE_URL", "https://fixture.invalid/v1")
+
+    response = client.post("/admin/config/llm", json={"base_url": "", "model": "", "profiles": []})
+
+    assert response.status_code == 200
+    assert response.json()["config"]["profiles"] == []
+    assert os.environ["LLM_API_KEY"] == ""
+    assert _resolve_tier_credentials()[6] is False
+    assert get_custom_session_llm("former-model", "default") is None
+
+
 def test_admin_update_llm_config_with_profiles():
     """Verify POST /admin/config/llm updates multiple gateway profiles and per-tier bindings."""
     payload = {

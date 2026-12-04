@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { GatewayProfile } from "@/types/admin";
 import { useTranslation } from "@/lib/i18n";
-import { AdminDialog, DiscardDialog, FeedbackMessage, SecretField, TestFeedback, useDraftGuard, useExplicitTest, type Feedback } from "./AdminForms";
+import { AdminSelect, AdminDialog, DiscardDialog, FeedbackMessage, SecretField, TestFeedback, useDraftGuard, useExplicitTest, type Feedback } from "./AdminForms";
 
 interface ConnectionEditorProps {
   profile?: GatewayProfile;
@@ -70,11 +70,11 @@ export default function ConnectionEditor({ profile, backendUrl, busy, uncertain,
           <div className="admin-grid">
             <div className="admin-field admin-wide">
               <label htmlFor="connection-preset">{t("admin.preset")}</label>
-              <select id="connection-preset" value={presetName} onChange={(event) => {
+              <AdminSelect id="connection-preset" value={presetName} onChange={(event) => {
                 const preset = PRESETS.find((item) => item.name === event.target.value);
                 setPresetName(event.target.value);
                 if (preset) changeTestInput(() => { setUrl(preset.url); setProtocol(preset.protocol); if (!name.trim() || name === presetName) setName(preset.name); });
-              }}><option value="">{t("admin.customEndpoint")}</option>{PRESETS.map((preset) => <option key={preset.name}>{preset.name}</option>)}</select>
+              }}><option value="">{t("admin.customEndpoint")}</option>{PRESETS.map((preset) => <option key={preset.name}>{preset.name}</option>)}</AdminSelect>
             </div>
             <div className="admin-field">
               <label htmlFor="connection-name">{t("admin.connectionName")}</label>
@@ -82,9 +82,9 @@ export default function ConnectionEditor({ profile, backendUrl, busy, uncertain,
             </div>
             <div className="admin-field">
               <label htmlFor="connection-protocol">{t("admin.protocol")}</label>
-              <select id="connection-protocol" value={protocol} onChange={(event) => changeTestInput(() => setProtocol(event.target.value as typeof protocol))}>
+              <AdminSelect id="connection-protocol" value={protocol} onChange={(event) => changeTestInput(() => setProtocol(event.target.value as typeof protocol))}>
                 <option value="openai">OpenAI-compatible</option><option value="anthropic">Anthropic</option>
-              </select>
+              </AdminSelect>
             </div>
             <div className="admin-field admin-wide">
               <label htmlFor="connection-url">{t("admin.baseUrl")}</label>
@@ -94,9 +94,7 @@ export default function ConnectionEditor({ profile, backendUrl, busy, uncertain,
             <div className="admin-wide"><SecretField id="connection-key" label={t("admin.apiKey")} value={key} onChange={(value) => changeTestInput(() => setKey(value))} configured={storedKeyAvailable} /></div>
           </div>
           {!sameDestination && profile?.has_api_key && <p className="admin-notice">{t("admin.newDestinationKey")}</p>}
-          <details className="admin-disclosure admin-test-disclosure">
-            <summary>{t("admin.verifyConnection")}</summary>
-            <div className="admin-disclosure-content">
+          <div className="admin-inline-test">
             <p className="admin-help">{t("admin.testCost")}</p>
             <div className="admin-field" style={{ marginTop: 14 }}>
               <label htmlFor="connection-test-model">{t("admin.testModel")}</label>
@@ -110,7 +108,6 @@ export default function ConnectionEditor({ profile, backendUrl, busy, uncertain,
             </div>
             <TestFeedback result={test.result} pending={test.pending} />
             </div>
-          </details>
         </fieldset>
         {uncertain && <div className="admin-notice"><p>{t("admin.reconcileHelp")}</p><button className="admin-button" type="button" disabled={busy} onClick={onReload}>{t("admin.reloadSaved")}</button></div>}
         </div>

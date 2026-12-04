@@ -66,11 +66,18 @@ def _get_profile_by_id(profile_id: Optional[str]) -> Optional[Dict[str, Any]]:
     }
 
 
+def _gateway_catalog_is_explicitly_empty() -> bool:
+    return re.fullmatch(r"\[\s*\]", os.getenv("LLM_PROFILES_JSON", "").strip()) is not None
+
+
 def _resolve_tier_credentials(tier: str = "primary"):
     """
     Resolves OpenAI-compatible gateway credentials for a specific tier (primary, fast, fallback).
     Enables per-tier profile routing while maintaining 100% backwards compatibility with global LLM_BASE_URL.
     """
+    if _gateway_catalog_is_explicitly_empty():
+        return "", "", "", "", "", 0.1, False, "openai"
+
     profile_id_env = {
         "primary": "LLM_PRIMARY_PROFILE_ID",
         "fast": "LLM_FAST_PROFILE_ID",
@@ -368,7 +375,7 @@ def get_custom_session_llm(model: str, profile_id: Optional[str] = None) -> Opti
     Resolves credentials from the specified profile_id or falls back to primary credentials.
     """
     global _CACHED_SESSION_LLMS
-    if not model or not model.strip():
+    if not model or not model.strip() or _gateway_catalog_is_explicitly_empty():
         return None
 
     target_model = model.strip()

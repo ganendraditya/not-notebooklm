@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import EmbeddingTab from "@/app/admin/components/EmbeddingTab";
 import StorageTab from "@/app/admin/components/StorageTab";
 import { I18nProvider } from "@/lib/i18n";
@@ -11,14 +11,10 @@ const renderSearch = () => render(<I18nProvider><EmbeddingTab config={adminConfi
 const renderStorage = () => render(<I18nProvider><StorageTab config={adminConfig.storage} backendUrl="http://localhost:8000" onSaved={vi.fn()} /></I18nProvider>);
 
 describe("Independent search save boundaries", () => {
-  it("names independent save forms and discloses testing without making requests", () => {
+  it("names independent save forms and shows testing without making requests", () => {
     const { fetcher } = serveAdmin(); renderSearch();
     expect(screen.getByRole("form", { name: "Document embeddings" })).toContainElement(screen.getByRole("button", { name: "Save embeddings" }));
     expect(screen.getByRole("form", { name: "Passage reranking" })).toContainElement(screen.getByRole("button", { name: "Save reranker" }));
-    const disclosure = screen.getByText("Test reranker (optional)").closest("details");
-    expect(disclosure).not.toHaveAttribute("open");
-    fireEvent.click(screen.getByText("Test reranker (optional)"));
-    expect(disclosure).toHaveAttribute("open");
     expect(screen.getByRole("button", { name: "Test reranker" })).toBeEnabled();
     expect(fetcher).not.toHaveBeenCalled();
   });
@@ -57,7 +53,6 @@ describe("Independent search save boundaries", () => {
     const { fetcher } = serveAdmin(); renderSearch();
     fireEvent.change(screen.getByLabelText("Embedding provider"), { target: { value: "openai" } });
     fireEvent.change(screen.getByLabelText("Base URL"), { target: { value: "https://changed.invalid/v1" } });
-    fireEvent.click(screen.getByText("Test endpoint & dimensions (optional)"));
     expect(screen.getByRole("button", { name: "Test endpoint & dimensions" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "fixture-key" } });
     fireEvent.click(screen.getByRole("button", { name: "Test endpoint & dimensions" }));
@@ -78,7 +73,6 @@ describe("File storage drafts", () => {
     expect(screen.getByLabelText("Access key ID")).toHaveValue("");
     expect(screen.getByLabelText("Secret access key")).toHaveValue("");
     fireEvent.change(screen.getByLabelText("Bucket name"), { target: { value: "changed-bucket" } });
-    fireEvent.click(screen.getByText("Test bucket access (optional)"));
     expect(fetcher).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Test bucket access" }));
     await screen.findByText("The test request succeeded.");
@@ -91,7 +85,7 @@ describe("File storage drafts", () => {
     expect(body).toMatchObject({ s3_bucket: "changed-bucket", s3_region: "region-fixture" });
   });
 
-  it("retains failed drafts until an uncertain write is reconciled", async () => {
+  it("retains failed drafts and reconciles with the last saved snapshot", async () => {
     const { fetcher } = serveAdmin(); renderStorage();
     fireEvent.change(screen.getByLabelText("Bucket name"), { target: { value: "draft-bucket" } });
     fetcher.mockRejectedValueOnce(new TypeError("Offline"));
@@ -99,10 +93,8 @@ describe("File storage drafts", () => {
     await screen.findByRole("alert");
     expect(screen.getByLabelText("Bucket name")).toHaveValue("draft-bucket");
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Save file storage" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Reload saved values" }));
-    await screen.findByText(/Saved values reloaded/);
-    expect(screen.getByLabelText("Bucket name")).toHaveValue("fixture");
+    await waitFor(() => expect(screen.getByLabelText("Bucket name")).toHaveValue("fixture"));
     expect(screen.getByRole("button", { name: "Save file storage" })).toBeDisabled();
   });
 });

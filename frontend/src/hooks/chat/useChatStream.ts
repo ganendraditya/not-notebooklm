@@ -6,6 +6,8 @@ import { sendSystemNotification } from "@/lib/notifications";
 import { createSmoothTextStreamer } from "@/lib/smoothStreamer";
 import { parseChatDeleteProposal, parseSourceRenameEvent, type ChatSourceRename } from "@/lib/sourceActions";
 import { formatExecutionDuration } from "@/lib/utils";
+import { repairUnavailableChatModel } from "@/lib/workspace-models";
+import { createAnswerCompletionTracker } from "@/lib/answerMetadata";
 
 // Queue now needs to store attachments too
 export interface QueuedMessage {
@@ -123,10 +125,14 @@ export function useChatStream(
     const controller = new AbortController();
     job.controller = controller;
     let latestAsstMsg: any = null;
+    const completion = createAnswerCompletionTracker(backendUrl, targetChatId);
+    let smoother: ReturnType<typeof createSmoothTextStreamer> | undefined;
 
     try {
       bumpSessionToTop(targetChatId);
 
+      completion.start();
+      await repairUnavailableChatModel(backendUrl, targetChatId, controller.signal);
       const res = await fetch(`${backendUrl}/chats/${targetChatId}/message_stream`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -142,13 +148,7 @@ export function useChatStream(
         signal: controller.signal
       });
 
-      // Calibrate start timestamp to actual HTTP stream inception
-      useChatStore.getState().setSessionExecution(targetChatId, {
-        status: "running",
-        startedAt: getTimestampNow(),
-      });
-
-      const smoother = createSmoothTextStreamer({
+      const textStream = createSmoothTextStreamer({
         onUpdate: (displayed) => {
           job.inFlightStreamingMsg = {
             role: "assistant",
@@ -175,8 +175,10 @@ export function useChatStream(
           }
         },
         onDone: () => {
+          if (controller.signal.aborted || !latestAsstMsg) return;
           const asstMsg = latestAsstMsg || { role: "assistant", content: "", created_at: new Date().toISOString() };
-          const finalizedAsst = { ...asstMsg, isStreaming: false };
+          const finalizedAsst = completion.finish(asstMsg);
+          if (job.controller === controller) job.controller = null;
           if (activeChatIdRef.current === targetChatId) {
             updateMessagesList(prev => {
               const lastIdx = prev.length - 1;
@@ -223,6 +225,8 @@ export function useChatStream(
           }
         }
       });
+      smoother = textStream;
+      controller.signal.addEventListener("abort", () => textStream.stop(), { once: true });
 
       await consumeSSEStream(res, (data: any) => {
         if (data.type === "title_update" && data.title) {
@@ -241,20 +245,20 @@ export function useChatStream(
             }
           }
         } else if (data.type === "clear_delta" || data.type === "reset_stream") {
-          smoother.reset("");
+          textStream.reset("");
         } else if (data.type === "delta") {
           const chunkText = data.text ?? data.data ?? "";
           if (chunkText) {
-            smoother.pushDelta(chunkText);
+            textStream.pushDelta(chunkText);
           }
         } else if (data.type === "done") {
           latestAsstMsg = data.message || { role: "assistant", content: data.data || "", created_at: new Date().toISOString() };
-          smoother.finish();
+          textStream.finish();
         } else if (data.type === "source_renamed") {
           const rename = parseSourceRenameEvent(data, targetChatId);
           if (rename) onSourceRenamed?.(rename);
         } else if (data.type === "error") {
-          smoother.stop();
+          textStream.stop();
           const errorMsg = data.message || { role: "assistant", content: `⚠️ ${data.data || "Error processing request"}`, created_at: new Date().toISOString() };
           if (activeChatIdRef.current === targetChatId) {
             updateMessagesList(prev => [...prev, errorMsg]);
@@ -269,6 +273,7 @@ export function useChatStream(
         }
       });
     } catch (err: any) {
+      smoother?.stop();
       if (err?.name === "AbortError") {
         console.log(`Generation stopped by user for chat ${targetChatId}`);
         if (activeChatIdRef.current === targetChatId) {
@@ -288,7 +293,7 @@ export function useChatStream(
         }
       }
     } finally {
-      if (job.controller === controller) {
+      if (job.controller === controller && (!latestAsstMsg || controller.signal.aborted)) {
         job.controller = null;
         job.status = null;
         if (activeChatIdRef.current === targetChatId) {
@@ -297,6 +302,7 @@ export function useChatStream(
       }
       // If no valid response was completed (e.g. aborted or errored out), clean up loading state immediately
       if (!latestAsstMsg || controller.signal.aborted) {
+        smoother?.stop();
         job.isProcessing = false;
         job.inFlightUserMsg = null;
         job.inFlightStreamingMsg = null;
@@ -454,6 +460,7 @@ export function useChatStream(
     }
 
     let latestAsstMsg: any = null;
+    const completion = createAnswerCompletionTracker(backendUrl, currentChatId);
 
     const smoother = createSmoothTextStreamer({
       onUpdate: (displayed) => {
@@ -481,8 +488,10 @@ export function useChatStream(
         }
       },
       onDone: () => {
+        if (controller.signal.aborted || !latestAsstMsg) return;
         const asstMsg = latestAsstMsg || { role: "assistant", content: "", created_at: new Date().toISOString() };
-        const finalizedAsst = { ...asstMsg, isStreaming: false };
+        const finalizedAsst = completion.finish(asstMsg);
+        if (job.controller === controller) job.controller = null;
         if (activeChatIdRef.current === currentChatId) {
           updateMessagesList(prev => {
             const lastMsg = prev[prev.length - 1];
@@ -523,8 +532,11 @@ export function useChatStream(
         if (deleteProposal) onDeleteProposal?.(deleteProposal);
       }
     });
+    controller.signal.addEventListener("abort", () => smoother.stop(), { once: true });
 
     try {
+      completion.start();
+      await repairUnavailableChatModel(backendUrl, currentChatId, controller.signal);
       const res = await fetch(`${backendUrl}/chats/${currentChatId}/edit_message_stream`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -591,7 +603,7 @@ export function useChatStream(
         }
       }
     } finally {
-      if (job.controller === controller) {
+      if (job.controller === controller && (!latestAsstMsg || controller.signal.aborted)) {
         job.controller = null;
         job.status = null;
         if (activeChatIdRef.current === currentChatId) {
@@ -599,6 +611,7 @@ export function useChatStream(
         }
       }
       if (!latestAsstMsg || controller.signal.aborted) {
+        smoother.stop();
         job.isProcessing = false;
         job.inFlightUserMsg = null;
         job.inFlightStreamingMsg = null;
@@ -639,7 +652,8 @@ export function useChatStream(
         if (next[messageIndex]) {
           next[messageIndex] = {
             ...next[messageIndex],
-            content: ""
+            content: "",
+            isStreaming: true,
           };
         }
         return next;
@@ -654,6 +668,7 @@ export function useChatStream(
     bumpSessionToTop(currentChatId);
 
     let latestAsstMsg: any = null;
+    const completion = createAnswerCompletionTracker(backendUrl, currentChatId);
 
     const smoother = createSmoothTextStreamer({
       onUpdate: (displayed) => {
@@ -677,12 +692,14 @@ export function useChatStream(
         }
       },
       onDone: () => {
+        if (controller.signal.aborted || !latestAsstMsg) return;
         const asstMsg = latestAsstMsg || {
           role: "assistant",
           content: "",
           created_at: new Date().toISOString()
         };
-        const finalizedAsst = { ...asstMsg, isStreaming: false };
+        const finalizedAsst = completion.finish(asstMsg);
+        if (job.controller === controller) job.controller = null;
         if (activeChatIdRef.current === currentChatId) {
           updateMessagesList(prev => {
             const next = prev.slice(0, messageIndex + 1);
@@ -724,8 +741,11 @@ export function useChatStream(
         });
       }
     });
+    controller.signal.addEventListener("abort", () => smoother.stop(), { once: true });
 
     try {
+      completion.start();
+      await repairUnavailableChatModel(backendUrl, currentChatId, controller.signal);
       const res = await fetch(`${backendUrl}/chats/${currentChatId}/regenerate_stream`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -770,7 +790,7 @@ export function useChatStream(
         console.error("Failed to regenerate message:", err);
       }
     } finally {
-      if (job.controller === controller) {
+      if (job.controller === controller && (!latestAsstMsg || controller.signal.aborted)) {
         job.controller = null;
         job.status = null;
         if (activeChatIdRef.current === currentChatId) {
@@ -778,6 +798,7 @@ export function useChatStream(
         }
       }
       if (!latestAsstMsg || controller.signal.aborted) {
+        smoother.stop();
         job.isProcessing = false;
         job.inFlightUserMsg = null;
         job.inFlightStreamingMsg = null;

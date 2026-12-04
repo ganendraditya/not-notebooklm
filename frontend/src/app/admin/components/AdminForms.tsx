@@ -1,11 +1,18 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ComponentPropsWithoutRef, type ReactNode, type RefObject } from "react";
 import type { AdminPersistence, TestResult } from "@/types/admin";
 import { useTranslation } from "@/lib/i18n";
 import { SECRET_PROVIDER_LABELS } from "@/lib/admin-persistence";
-import { X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import type { ConfigRecovery } from "./useConfigRecovery";
+
+export function AdminSelect(props: ComponentPropsWithoutRef<"select">) {
+  return <div className="admin-select">
+    <select {...props} />
+    <ChevronDown size={18} aria-hidden="true" />
+  </div>;
+}
 
 export interface DraftState { dirty: boolean; busy: boolean }
 export const AdminDraftContext = createContext<(id: string, state: DraftState | null) => void>(() => {});
