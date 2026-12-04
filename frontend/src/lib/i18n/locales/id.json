@@ -1,7 +1,7 @@
 {
   "admin.title": "Konfigurasi sistem",
   "admin.openNewTab": "Buka Konfigurasi sistem di tab baru",
-  "admin.backToApp": "Kembali ke aplikasi",
+  "admin.openWorkspace": "Buka ruang kerja",
   "admin.navigation": "Bagian konfigurasi",
   "admin.skipNavigation": "Langsung ke konfigurasi",
   "admin.models": "Model & penyedia",

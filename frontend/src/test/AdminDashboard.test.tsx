@@ -95,15 +95,22 @@ describe("System configuration navigation and persistence", () => {
     expect(screen.getByLabelText("Quick tasks: model ID")).toHaveValue("quick-model");
   });
 
-  it("protects Back to app and Cancel only discards its routing draft", async () => {
+  it("opens the workspace in the current tab and protects unsaved routing changes", async () => {
     const { fetcher } = serveAdmin(); renderPage(); await screen.findByRole("heading", { name: "Your providers" });
+    const workspace = screen.getByRole("link", { name: "Open workspace" });
+    expect(workspace).toHaveAttribute("href", "/");
+    expect(workspace).not.toHaveAttribute("target");
     fireEvent.change(screen.getByLabelText("Quick tasks: model ID"), { target: { value: "draft-model" } });
-    fireEvent.click(screen.getByRole("link", { name: "Back to app" }));
+    fireEvent.click(workspace);
     expect(push).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Stay here" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByLabelText("Quick tasks: model ID")).toHaveValue("quick-model");
     expect(fetcher.mock.calls).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText("Quick tasks: model ID"), { target: { value: "another-draft" } });
+    fireEvent.click(workspace);
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(push).toHaveBeenCalledWith("/");
   });
 
 

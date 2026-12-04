@@ -33,7 +33,16 @@
 .admin-frame { width: 100%; max-width: 1156px; margin-inline: auto; padding-inline: 24px; }
 .admin-header { border-bottom: 1px solid var(--admin-line); background: var(--app-sidebar); }
 .admin-header-content { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 10px; }
-.admin-header .admin-back-to-app { padding-inline-end: 0; border-inline-end: 0; }
+.admin-workspace-link {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: 44px;
+  color: var(--app-text);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.admin-workspace-link[aria-disabled="true"] { color: var(--admin-muted); cursor: not-allowed; }
 .admin-header-title, .admin-rail-brand { display: flex; align-items: center; gap: 10px; }
 .admin-header-title { color: var(--app-text); font-weight: 600; }
 .admin-rail { display: none; }
