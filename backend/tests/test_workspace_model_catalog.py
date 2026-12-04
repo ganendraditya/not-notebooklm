@@ -87,7 +87,11 @@ def test_empty_or_disabled_model_lists_do_not_resurrect_defaults(monkeypatch, ca
     monkeypatch.setenv("LLM_PROFILES_JSON", json.dumps([{
         "id": "default", "name": "Saved name", "base_url": "https://provider.invalid/v1", "models": models,
     }]))
-    assert catalog()["workspace_models"] == []
+    response = catalog()
+    assert response["workspace_models"] == []
+    assert [(model["profile_id"], model["id"]) for model in response["hidden_models"]] == [
+        ("default", model["id"]) for model in models
+    ]
     assert admin_service.get_gateway_profiles()[0]["models"] == admin_service._normalize_profile_models({"models": models}, "")
 
 

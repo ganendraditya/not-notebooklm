@@ -84,6 +84,7 @@ def get_llm_models():
     # Collect enabled models across all configured gateway profiles for workspace selection
     profiles = get_gateway_profiles()
     workspace_models = []
+    hidden_models = []
     seen_keys = set()
 
     for p in profiles:
@@ -109,6 +110,14 @@ def get_llm_models():
                         "protocol": p_proto,
                         "is_default": is_def,
                     })
+            elif m.get("id"):
+                hidden_models.append({
+                    "id": m["id"],
+                    "name": m.get("name") or m["id"],
+                    "profile_id": p_id,
+                    "profile_name": p_name,
+                    "protocol": p_proto,
+                })
 
     if workspace_models and not any(m.get("is_default") for m in workspace_models):
         workspace_models[0]["is_default"] = True
@@ -121,5 +130,6 @@ def get_llm_models():
         "fallback_model": fallback_model or None,
         "primary_profile_id": primary_pid,
         "workspace_models": workspace_models,
+        "hidden_models": hidden_models,
         "description": "Registered models available for chat." if workspace_models else "No models registered. Add a provider and its models in System configuration.",
     }

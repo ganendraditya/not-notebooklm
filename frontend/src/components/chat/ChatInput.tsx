@@ -78,9 +78,10 @@ export const ChatInputBox = memo(function ChatInputBox({
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useChatStore((state) => state.modelRequiredChatIds);
   const availableModels = useChatStore((state) => state.availableModels);
+  const hiddenModels = useChatStore((state) => state.hiddenModels);
   const modelCatalogStatus = useChatStore((state) => state.modelCatalogStatus);
   const session = useChatStore((state) => state.sessions.find((item) => item.id === chatId));
-  const needsModel = chatRequiresModel(chatId) || (modelCatalogStatus === "ready" && hasUnavailableChatModel(availableModels, session));
+  const needsModel = chatRequiresModel(chatId) || (modelCatalogStatus === "ready" && hasUnavailableChatModel(availableModels, hiddenModels, session));
   const [storageWarningFile, setStorageWarningFile] = useState<{ filename: string; size: number } | null>(null);
   const [containerWidth, setContainerWidth] = useState(760);
   const textareaRef = useRef<HTMLTextAreaElement>(null);

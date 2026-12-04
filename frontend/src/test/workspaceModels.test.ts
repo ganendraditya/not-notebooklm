@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { fetchWorkspaceModels, resolveNewChatModel } from "@/lib/workspace-models";
+import { fetchWorkspaceModels, repairUnavailableChatModel, resolveNewChatModel } from "@/lib/workspace-models";
 import { modelKey } from "@/lib/model-preferences";
-import type { WorkspaceModel } from "@/stores/chatStore";
+import { useChatStore, type WorkspaceModel } from "@/stores/chatStore";
 
 const first: WorkspaceModel = { id: "same", name: "First", profile_id: "a", profile_name: "Provider A" };
 const second: WorkspaceModel = { id: "same", name: "Second", profile_id: "b", profile_name: "Provider B", is_default: true };
@@ -34,7 +34,34 @@ describe("workspace model loading", () => {
 
   it("accepts an authoritative empty model catalog", async () => {
     vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ workspace_models: [] })));
-    expect(await fetchWorkspaceModels("http://fixture.invalid")).toEqual([]);
+    expect(await fetchWorkspaceModels("http://fixture.invalid")).toEqual({ availableModels: [], hiddenModels: [] });
+  });
+
+  it.each([{ availableModels: [] }, { availableModels: [second] }])("keeps a saved binding to a hidden model with visible catalog %j", async ({ availableModels }) => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ workspace_models: availableModels, hidden_models: [first] })));
+    const { hiddenModels } = await fetchWorkspaceModels("http://fixture.invalid");
+    const session = { id: "saved", title: "Saved", created_at: "2026-11-05", model: first.id, profile_id: first.profile_id };
+    useChatStore.setState({ sessions: [session], availableModels, hiddenModels, modelCatalogStatus: "ready" });
+    vi.mocked(fetch).mockClear();
+
+    await repairUnavailableChatModel("http://fixture.invalid", session.id, new AbortController().signal);
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(useChatStore.getState().sessions).toEqual([session]);
+  });
+
+  it("still repairs a binding to a removed model when a replacement exists", async () => {
+    const session = { id: "saved", title: "Saved", created_at: "2026-11-05", model: first.id, profile_id: first.profile_id };
+    useChatStore.setState({ sessions: [session], availableModels: [second], hiddenModels: [], modelCatalogStatus: "ready" });
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await repairUnavailableChatModel("http://fixture.invalid", session.id, new AbortController().signal);
+
+    expect(fetch).toHaveBeenCalledWith("http://fixture.invalid/chats/saved", expect.objectContaining({
+      method: "PATCH",
+      body: JSON.stringify({ model: second.id, profile_id: second.profile_id }),
+    }));
+    expect(useChatStore.getState().sessions[0].profile_id).toBe(second.profile_id);
   });
 
   it.each([{ workspace_models: null }, { workspace_models: [{ id: "incomplete" }] }, {}])("rejects malformed catalogs: %j", async (payload) => {

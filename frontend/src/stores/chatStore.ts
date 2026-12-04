@@ -63,6 +63,7 @@ interface ChatStore {
   queuedPrompts: string[];
   sessionExecutions: Record<string, SessionExecutionStatus>;
   availableModels: WorkspaceModel[];
+  hiddenModels: WorkspaceModel[];
   modelCatalogStatus: ModelCatalogStatus;
   lastSelectedModelKey: string | null;
   modelRequiredChatIds: string[];
@@ -77,7 +78,7 @@ interface ChatStore {
   setQueuedPrompts: (prompts: string[]) => void;
   setSessionExecution: (chatId: string, execution: SessionExecutionStatus | null) => void;
   dismissSessionExecution: (chatId: string) => void;
-  setAvailableModels: (models: WorkspaceModel[]) => void;
+  setAvailableModels: (models: WorkspaceModel[], hiddenModels?: WorkspaceModel[]) => void;
   setModelCatalogStatus: (status: ModelCatalogStatus) => void;
   setLastSelectedModelKey: (key: string | null) => void;
   setPendingNewChatModel: (selection: { model: string; profile_id: string } | null) => void;
@@ -99,6 +100,7 @@ export const useChatStore = create<ChatStore>((set) => ({
   queuedPrompts: [],
   sessionExecutions: {},
   availableModels: [],
+  hiddenModels: [],
   modelCatalogStatus: "loading",
   lastSelectedModelKey: null,
   modelRequiredChatIds: [],
@@ -111,7 +113,7 @@ export const useChatStore = create<ChatStore>((set) => ({
   setIsLoading: (isLoading) => set({ isLoading }),
   setActiveStatus: (activeStatus) => set({ activeStatus }),
   setQueuedPrompts: (queuedPrompts) => set({ queuedPrompts }),
-  setAvailableModels: (availableModels) => set({ availableModels, modelCatalogStatus: "ready" }),
+  setAvailableModels: (availableModels, hiddenModels = []) => set({ availableModels, hiddenModels, modelCatalogStatus: "ready" }),
   setModelCatalogStatus: (modelCatalogStatus) => set({ modelCatalogStatus }),
   setLastSelectedModelKey: (lastSelectedModelKey) => set({ lastSelectedModelKey }),
   setPendingNewChatModel: (pendingNewChatModel) => set({ pendingNewChatModel }),

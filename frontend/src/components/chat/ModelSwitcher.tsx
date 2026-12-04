@@ -27,6 +27,7 @@ export function ModelSwitcher({
   const { favorites, recent, toggleFavorite, recordRecent } = useModelPreferences();
 
   const availableModels = useChatStore((state) => state.availableModels);
+  const hiddenModels = useChatStore((state) => state.hiddenModels);
   const modelCatalogStatus = useChatStore((state) => state.modelCatalogStatus);
   const lastSelectedModelKey = useChatStore((state) => state.lastSelectedModelKey);
   const sessions = useChatStore((state) => state.sessions);
@@ -44,7 +45,7 @@ export function ModelSwitcher({
 
   const activeModel = useMemo<WorkspaceModel>(() => {
     if (currentSession?.model) {
-      const bound = findBoundChatModel(availableModels, currentSession);
+      const bound = findBoundChatModel(availableModels, currentSession) || findBoundChatModel(hiddenModels, currentSession);
       if (bound) return bound;
       if (modelCatalogStatus === "ready") {
         const replacement = resolveNewChatModel(availableModels, lastSelectedModelKey || recent[0]);
@@ -58,7 +59,7 @@ export function ModelSwitcher({
       if (model) return model;
     }
     return { id: "", name: "", profile_id: "", profile_name: "" };
-  }, [currentSession, availableModels, modelCatalogStatus, lastSelectedModelKey, recent, activeChatId, newChatModel, needsModel]);
+  }, [currentSession, availableModels, hiddenModels, modelCatalogStatus, lastSelectedModelKey, recent, activeChatId, newChatModel, needsModel]);
 
   const handleSelectModel = async (m: WorkspaceModel) => {
     if (isSaving) return;

@@ -71,7 +71,7 @@ describe("session model selection", () => {
   });
 
   it("does not update a saved session when browser history points to another provider", async () => {
-    const session = { id: "saved", title: "Saved", created_at: "2026-11-05", model: "legacy-model", profile_id: "legacy-provider" };
+    const session = { id: "saved", title: "Saved", created_at: "2026-11-05", model: "legacy-model", profile_id: "legacy-provider", is_pinned: false };
     useChatStore.setState({ sessions: [session] });
     localStorage.setItem(MODEL_PREFERENCES_KEY, JSON.stringify({ recent: [modelKey(models[1])] }));
     const { result, fetcher } = setup("saved");

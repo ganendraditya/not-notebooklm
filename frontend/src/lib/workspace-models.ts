@@ -25,14 +25,14 @@ export function findBoundChatModel(models: WorkspaceModel[], session?: ChatSessi
   return models.find((model) => model.id === session?.model && (!session.profile_id || model.profile_id === session.profile_id));
 }
 
-export function hasUnavailableChatModel(models: WorkspaceModel[], session?: ChatSession | null): boolean {
-  return !!session?.model && !findBoundChatModel(models, session);
+export function hasUnavailableChatModel(models: WorkspaceModel[], hiddenModels: WorkspaceModel[], session?: ChatSession | null): boolean {
+  return !!session?.model && !findBoundChatModel(models, session) && !findBoundChatModel(hiddenModels, session);
 }
 
 export async function repairUnavailableChatModel(backendUrl: string, chatId: string, signal: AbortSignal): Promise<void> {
-  const { availableModels, modelCatalogStatus, sessions, lastSelectedModelKey } = useChatStore.getState();
+  const { availableModels, hiddenModels, modelCatalogStatus, sessions, lastSelectedModelKey } = useChatStore.getState();
   const session = sessions.find((item) => item.id === chatId);
-  if (modelCatalogStatus !== "ready" || !session?.model || findBoundChatModel(availableModels, session)) return;
+  if (modelCatalogStatus !== "ready" || !hasUnavailableChatModel(availableModels, hiddenModels, session)) return;
 
   const replacement = resolveNewChatModel(availableModels, lastSelectedModelKey || readModelPreferences().recent[0]);
   if (!replacement) throw new Error("No enabled chat model is available");
@@ -46,11 +46,13 @@ export async function repairUnavailableChatModel(backendUrl: string, chatId: str
   useChatStore.getState().updateSessionModel(chatId, replacement.id, replacement.profile_id);
 }
 
-export async function fetchWorkspaceModels(backendUrl: string): Promise<WorkspaceModel[]> {
+export async function fetchWorkspaceModels(backendUrl: string): Promise<{ availableModels: WorkspaceModel[]; hiddenModels: WorkspaceModel[] }> {
   const response = await fetch(`${backendUrl}/llm/models`);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const data: unknown = await response.json();
   if (typeof data !== "object" || data === null || !("workspace_models" in data) || !Array.isArray(data.workspace_models)) throw new Error("Model list unavailable");
   if (!data.workspace_models.every(isWorkspaceModel)) throw new Error("Invalid model list");
-  return data.workspace_models as WorkspaceModel[];
+  const hiddenModels: unknown = "hidden_models" in data ? data.hidden_models : [];
+  if (!Array.isArray(hiddenModels) || !hiddenModels.every(isWorkspaceModel)) throw new Error("Invalid hidden model list");
+  return { availableModels: data.workspace_models, hiddenModels };
 }

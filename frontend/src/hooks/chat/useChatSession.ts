@@ -187,9 +187,9 @@ export function useChatSession(
     const fetchAvailableModels = async () => {
       useChatStore.getState().setModelCatalogStatus("loading");
       try {
-        const models = await fetchWorkspaceModels(backendUrl);
-        if (!disposed) useChatStore.getState().setAvailableModels(models);
-        return models;
+        const { availableModels, hiddenModels } = await fetchWorkspaceModels(backendUrl);
+        if (!disposed) useChatStore.getState().setAvailableModels(availableModels, hiddenModels);
+        return availableModels;
       } catch (err) {
         if (!disposed) useChatStore.getState().setModelCatalogStatus("error");
         console.debug("Failed to fetch available models:", err);
@@ -230,10 +230,10 @@ export function useChatSession(
       if (requireModel) {
         await pendingChatModelUpdate(existingId);
         await modelsRequestRef.current;
-        const { availableModels, modelCatalogStatus, sessions, pendingNewChatModel } = useChatStore.getState();
+        const { availableModels, hiddenModels, modelCatalogStatus, sessions, pendingNewChatModel } = useChatStore.getState();
         const session = sessions.find((item) => item.id === existingId);
         const requiresModel = chatRequiresModel(existingId);
-        const staleBinding = modelCatalogStatus === "ready" && hasUnavailableChatModel(availableModels, session);
+        const staleBinding = modelCatalogStatus === "ready" && hasUnavailableChatModel(availableModels, hiddenModels, session);
         if (requiresModel || staleBinding) {
           const selected = resolveNewChatModel(availableModels, syncRememberedModelSelection(), requiresModel ? pendingNewChatModel : null);
           if (!selected) throw new ModelRequiredError();
