@@ -1,7 +1,7 @@
 {
   "admin.title": "System configuration",
   "admin.openNewTab": "Open System configuration in a new tab",
-  "admin.backToApp": "Back to app",
+  "admin.openWorkspace": "Open workspace",
   "admin.navigation": "Configuration sections",
   "admin.skipNavigation": "Skip to configuration",
   "admin.models": "Models & providers",

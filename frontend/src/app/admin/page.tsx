@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { SidebarAction, sidebarActionListClassName } from "@/components/SidebarAction";
-import { ArrowLeft, Database, HardDrive, KeyRound, Server, Sparkles } from "lucide-react";
+import { Database, HardDrive, KeyRound, Server, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { AdminConfig } from "@/types/admin";
 import type { ConfigSection } from "@/lib/admin-config";
@@ -94,10 +94,10 @@ export default function AdminPage() {
       <header className="admin-header">
         <div className="admin-frame admin-header-content">
           <div className="admin-header-title"><span className="admin-brand-mark"><Sparkles size={14} aria-hidden="true" /></span>{t("admin.title")}</div>
-          <Link className="admin-button admin-quiet admin-back-to-app" href="/" aria-disabled={busy} onClick={(event) => {
+          <Link className="admin-workspace-link" href="/" aria-disabled={busy} onClick={(event) => {
             if (event.ctrlKey || event.metaKey || event.shiftKey) return;
             if (dirty || busy) { event.preventDefault(); navigate(() => router.push("/")); }
-          }}><ArrowLeft size={15} aria-hidden="true" />{t("admin.backToApp")}</Link>
+          }}>{t("admin.openWorkspace")}</Link>
         </div>
       </header>
       <div className="admin-frame admin-layout">
