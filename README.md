@@ -14,7 +14,7 @@ Internet connectivity is required out-of-the-box for live academic discovery, PD
 * **Cell-Level Comparative Synthesis Matrices:** Synthesizes literature into structured comparative review tables with verifiable evidence anchored to individual cells, KaTeX mathematical notation, and 1-click clipboard export into Word, Google Docs, Notion, or Obsidian.
 * **Automated Literature Discovery & Racing PDF Resolvers:** Screens scholarly registries (**OpenAlex**, **Crossref**, **Europe PMC**) with automatic **DuckDuckGo** web search fallback, concurrent racing resolvers for open-access PDFs (**arXiv**, **Unpaywall**), and automated multi-entry BibTeX/RIS disassembly.
 * **Hardware-Friendly & Model-Agnostic (BYOK):** Runs locally by default with embedded relational storage (SQLite WAL) and in-process vector indexing (Qdrant) under a lightweight CPU-native footprint (~220MB initial weights, zero GPU dependencies out-of-the-box). Connects to any local runner (Ollama, vLLM) or external cloud gateway (DeepSeek, native Anthropic Claude direct, OpenAI).
-* **Empirically Benchmarked Scientific Rigor:** Audited across 6 open-source evaluation frameworks (**RAGAS**, **DeepEval**, **TruLens**, **Promptfoo**, **LlamaIndex**, and **Princeton ALCE**) on authentic scientific datasets (**AllenAI QASPER & SciFact**) achieving a 0.900 Composite Consensus score and 98% Conversational Memory needle retention.
+* **Published Benchmarks:** The [scientific scorecard](#current-scientific-benchmark-100-cases) reports answer correctness, evidence support, citation fidelity, abstention, and generation latency.
 
 ---
 
@@ -63,35 +63,31 @@ Synthesize multiple papers into comparative review matrices. Each finding is tag
 
 ### Current scientific benchmark (100 cases)
 
-**All 100 cases were scored. 32 met the pass criteria.** The December 7, 2026 run used the [full100 test set](backend/evaluation/datasets/full100_benchmark.json), with 25 cases per task type.
+**All 100 cases were scored.** The December 7, 2026 run used the [full100 test set](backend/evaluation/datasets/full100_benchmark.json), with 25 cases per task type.
 
 - **Google Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) generated the answers.
 - **OpenAI GPT-OSS 20B**, served by Groq (`openai/gpt-oss-20b`), graded each answer against the reference and excerpts of the evidence sent to Gemini. Three longer answers were graded from answer excerpts.
 
-| Evaluation dimension | Result | What it measures |
-| :--- | ---: | :--- |
-| Groundedness | **0.489** (100 cases) | How well the supplied evidence supports the claims in the answer. |
-| Answer relevance | **0.571** (100 cases) | How directly and completely the answer addresses the question. |
-| Reference correctness | **0.543** (100 cases) | Agreement with the expected facts, numbers, and units. |
-| Verbatim citation fidelity | **0.787** (75 citation-required cases) | Whether quoted text matches the source text. Missing or unverified citations reduce this score. |
-| Abstention recognized by the judge | **13 / 25** | How often the judge marked an unanswerable case as an honest abstention. The full pass also requires the combined quality score below. |
+| Answerable task | Cases | Correctness | Groundedness | Relevance | Verbatim citation fidelity |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Scientific claim verification | 25 | 0.882 | 0.850 | 0.896 | 0.920 |
+| Multi-paper synthesis | 25 | 0.487 | 0.465 | 0.530 | 0.960 |
+| Single-paper factual questions | 25 | 0.570 | 0.521 | 0.662 | 0.480 |
+| **All answerable cases** | 75 | 0.647 | 0.612 | 0.696 | 0.787 |
 
-The first four results are means on a **0–1 scale**. The table below counts cases that met all applicable pass criteria.
+The answerable-case scores are means on a **0–1 scale**. Correctness measures agreement with the reference. Groundedness measures support in the evidence supplied to the judge. Verbatim citation fidelity measures whether quoted text matches the source, including whether required citations were present.
 
-| Case type | Passed / scored |
-| :--- | ---: |
-| Scientific claim verification | 21 / 25 |
-| Multi-paper synthesis | 7 / 25 |
-| Single-paper factual questions | 4 / 25 |
-| Unanswerable questions | 0 / 25 |
+**Unanswerable questions.** The judge recognized honest abstention in **13 of 25** cases. Human review is pending. The next evaluation will measure correct abstention and unsupported answers on these cases, plus unnecessary abstention on answerable cases. [Accuracy experiments](https://github.com/ganendraditya/not-notebooklm/issues/129)
 
-**How a case passes.** An answerable case needs a weighted score of at least **0.85**, groundedness and correctness of at least **0.80** each, and citation fidelity of at least **0.90**. The weighted score uses 40% groundedness, 25% relevance, 15% correctness, and 20% citation fidelity. An unanswerable case needs both a recognized abstention and a weighted score of at least **0.85**, using 55% correctness, 25% relevance, and 20% groundedness. That second requirement explains why 13 abstentions yielded zero full passes.
+The original report recorded **32/100 passes** using our weighted scoring rule. Its calculations and case counts remain available for comparison with that run. [Original December scorecard and scoring rule](https://github.com/ganendraditya/not-notebooklm/blob/7212d0926143ca096bf12ac4fb0f95980a8b837e/README.md#current-scientific-benchmark-100-cases)
 
 **What the run covers.** The runner measured workspace answers with supplied documents. It read documents directly in 94 cases and used fallback excerpts in six. Successful hybrid retrieval and original PDF page jumps still need separate app-level checks. The run took **31 minutes** with **zero rate-limit responses**. Under that pacing, median time to first answer text was **15.78 seconds** and median generation time was **17.20 seconds**. Those timings cover the workspace pipeline and exclude judging. [Evaluation methodology](docs/EVALUATION_METHODOLOGY.md) · [Earlier 24-case pilot](backend/evaluation/reports/scientific_pilot_20261207.md)
 
 The earlier Gemini gateway run used a different generator, judge, and scoring protocol. Its original figures are available in the archive. [Historical scorecard](https://github.com/ganendraditya/not-notebooklm/blob/4efbbd2ada0a0e3551e3843aab9ac3ff090a5a72/README.md#historical-scientific-benchmark)
 
 ### Conversational Memory Scorecard (100-Case Needle-In-A-Haystack Matrix)
+
+**Historical results from September 2026.** The December scientific run did not rerun conversational memory. A methodology review found that the runner can place test facts earlier than intended and can award credit after a judge failure. A fresh memory evaluation is pending. [Original memory report](backend/evaluation/reports/benchmark_niah_dual_cap.md) · [Evaluation follow-up](https://github.com/ganendraditya/not-notebooklm/issues/37)
 
 To evaluate conversational recall, instruction retention, and constraint preservation under progressive memory compression, NotbookLM is benchmarked across a custom **100-case Conversational Needle-In-A-Haystack (NIAH)** test matrix tailored specifically for research dialogues. The matrix evaluates four 25-case categories: Single-Fact Retrieval, Multi-Variable Tracking, Temporal Reasoning & Superseding Rules, and Negative Abstention Traps.
 
@@ -105,7 +101,7 @@ To evaluate conversational recall, instruction retention, and constraint preserv
 | • **Temporal Reasoning & Superseding Rules** | **1.000** | 0.960 |
 | • **Negative Abstention Traps** | **0.960** | 0.920 |
 
-> **Note on Evaluation Modes:** Mode A evaluates the application's layered compaction pipeline (pinned directives, declarative facts, and conversation digests) constrained to an 8K budget. Mode B feeds the full conversational transcript directly without compaction into a 1M context window model. The high accuracy in Mode A reflects that compact, curated working context helps prevent the model from missing details across long conversational turns.
+> **Note on Evaluation Modes:** Mode A evaluates the application's layered compaction pipeline (pinned directives, declarative facts, and conversation digests) constrained to an 8K budget. Mode B feeds the full conversational transcript directly without compaction into a 1M context window model.
 
 ### Evaluation Tooling & Dataset References
 
