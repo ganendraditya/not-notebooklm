@@ -61,29 +61,35 @@ Synthesize multiple papers into comparative review matrices. Each finding is tag
 
 ## Empirical Benchmarking & Evaluation
 
-The [scientific evaluation methodology](docs/EVALUATION_METHODOLOGY.md) covers dataset selection, run manifests, evidence tracing, and failure accounting. The current development pilot includes 24 public-reference, app-workflow, and controlled cases. The conversational memory suite covers a different set of behaviors.
+### Current scientific benchmark (100 cases)
 
-### Historical scientific benchmark
+**All 100 cases were scored. 32 met the pass criteria.** The December 7, 2026 run used the [full100 test set](backend/evaluation/datasets/full100_benchmark.json), with 25 cases per task type.
 
-The figures below document an earlier 100-case run with a specific gateway configuration. The dataset includes 25 cases each from QASPER, SciFact, multi-paper synthesis, and unanswerable controls. See [issue #37](https://github.com/ganendraditya/not-notebooklm/issues/37) for subsequent findings about grading failures, reconstructed evidence, and reporting coverage.
+- **Google Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) generated the answers.
+- **OpenAI GPT-OSS 20B**, served by Groq (`openai/gpt-oss-20b`), graded each answer against the reference and excerpts of the evidence sent to Gemini. Three longer answers were graded from answer excerpts.
 
-| Evaluation Dimension | Benchmark Score | Evaluator Breakdown & Methodology |
-| :--- | :---: | :--- |
-| **Groundedness (Anti-Hallucination)** | **0.876** | Continuous 4-judge mean: DeepEval (`0.998`) + TruLens (`0.916`) + Promptfoo (`0.932`) + Ragas (`0.828`) |
-| **Answer Relevancy & Completeness** | **0.900** | Continuous 3-judge mean: DeepEval (`0.983`) + TruLens (`0.791`) + Promptfoo (`0.966`) |
-| **Ground-Truth Correctness** | **0.871** | Dual-judge consensus: LlamaIndex + Promptfoo ground-truth alignment |
-| **Citation Quality (Princeton ALCE)** | **Recall: 0.938 / Precision: 0.957** | Formal statement entailment & citation redundancy penalty *(EMNLP 2023)* |
-| **Product Invariant: PDF Citation Fidelity** | **100.0%** *(1.000)* | Deterministic Substring & Fuzzy Match on physical source PDF |
-| **Strict Binary Entailment (LlamaIndex)** | **0.780** *(78/100 passed)* | Zero-tolerance binary context entailment gate (separated from continuous consensus) |
-| **Composite Consensus Score** | **0.900** / 1.000 | Weighted summary index across continuous evaluation dimensions |
+| Evaluation dimension | Result | What it measures |
+| :--- | ---: | :--- |
+| Groundedness | **0.489** (100 cases) | How well the supplied evidence supports the claims in the answer. |
+| Answer relevance | **0.571** (100 cases) | How directly and completely the answer addresses the question. |
+| Reference correctness | **0.543** (100 cases) | Agreement with the expected facts, numbers, and units. |
+| Verbatim citation fidelity | **0.787** (75 citation-required cases) | Whether quoted text matches the source text. Missing or unverified citations reduce this score. |
+| Abstention recognized by the judge | **13 / 25** | How often the judge marked an unanswerable case as an honest abstention. The full pass also requires the combined quality score below. |
 
-> **Benchmark Configuration & Model Roles:**  
-> * **System Under Test (NotbookLM Core Pipeline):**  
->   * **Main LLM (`gemini-3.8-flash-high`):** Powers full-manuscript reading, multi-paper comparative synthesis tables, and grounded academic drafting.  
->   * **Fast LLM (`gemini-3.7-flash-low`):** Handles operational micro-tasks (on-demand citation highlight passage extraction, metadata inspection, and query intent classification).  
-> * **Evaluator Judge (`gemini-3.1-pro-low`):** Served as the shared evaluator model across the six tools and protocols (RAGAS, DeepEval, TruLens, Promptfoo, Princeton ALCE, and LlamaIndex) under greedy decoding (`temperature=0.0`).
-> * **Methodological Note on RAGAS ($N=38$):** RAGAS multi-statement atomic claim decomposition evaluates all 38 extractive QASPER cases. It is intentionally omitted on 2 unanswerable cases and 10 SciFact verification claims to prevent false penalties on negative abstention.  
-> * **Reproducibility Note:** The historical run used temperature `0.0`. However, due to the inherent non-deterministic nature of LLM inference (provider-side GPU batching and dual-sided LLM-as-a-judge dynamics), replication runs may still exhibit slight score variations even when using the exact same model pairing. Running the benchmark with alternative backends (e.g. GPT-4o, Claude, or local open-weights models) will naturally yield distinct quantitative figures.
+The first four results are means on a **0–1 scale**. The table below counts cases that met all applicable pass criteria.
+
+| Case type | Passed / scored |
+| :--- | ---: |
+| Scientific claim verification | 21 / 25 |
+| Multi-paper synthesis | 7 / 25 |
+| Single-paper factual questions | 4 / 25 |
+| Unanswerable questions | 0 / 25 |
+
+**How a case passes.** An answerable case needs a weighted score of at least **0.85**, groundedness and correctness of at least **0.80** each, and citation fidelity of at least **0.90**. The weighted score uses 40% groundedness, 25% relevance, 15% correctness, and 20% citation fidelity. An unanswerable case needs both a recognized abstention and a weighted score of at least **0.85**, using 55% correctness, 25% relevance, and 20% groundedness. That second requirement explains why 13 abstentions yielded zero full passes.
+
+**What the run covers.** The runner measured workspace answers with supplied documents. It read documents directly in 94 cases and used fallback excerpts in six. Successful hybrid retrieval and original PDF page jumps still need separate app-level checks. The run took **31 minutes** with **zero rate-limit responses**. Under that pacing, median time to first answer text was **15.78 seconds** and median generation time was **17.20 seconds**. Those timings cover the workspace pipeline and exclude judging. [Evaluation methodology](docs/EVALUATION_METHODOLOGY.md) · [Earlier 24-case pilot](backend/evaluation/reports/scientific_pilot_20261207.md)
+
+The earlier Gemini gateway run used a different generator, judge, and scoring protocol. Its original figures are available in the archive. [Historical scorecard](https://github.com/ganendraditya/not-notebooklm/blob/4efbbd2ada0a0e3551e3843aab9ac3ff090a5a72/README.md#historical-scientific-benchmark)
 
 ### Conversational Memory Scorecard (100-Case Needle-In-A-Haystack Matrix)
 
