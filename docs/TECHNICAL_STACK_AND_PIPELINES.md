@@ -385,7 +385,7 @@ backend/evaluation/
 │   ├── standard_evaluator.py           # DeepEval, TruLens, Promptfoo, LlamaIndex
 │   ├── ragas_adapter.py                # Multi-statement Atomic NLI Faithfulness
 │   └── citation_verifier.py            # Deterministic PDF Substring & Princeton ALCE
-├── run_benchmark.py                    # Main RAG benchmark CLI runner
+├── run_benchmark.py                    # Scientific evaluation and evidence tracing
 └── eval_full50_niah.py                 # Conversational Memory & Needle CLI runner
 ```
 
@@ -466,3 +466,7 @@ For rapid navigation during maintenance and development:
 - **Chat-Scoped Object Authorization (`backend/routers/storage.py`):** Ownership verification binding file deletion requests to the originating `chat_id` prefix, mitigating cross-workspace IDOR deletion vulnerabilities.
 - **Prompt Injection Delimiters & Strict Token Matching (`backend/rag/intent.py`):** Untrusted user queries and summaries are strictly delimited with `<user_query>` tags and parsed via token-level regex (`re.findall(r'[A-Z_]+')`) to avoid prompt hijacking and destructive intent confusion.
 - **Two-Tier Triage Protocol (`AGENTS.md`):** Workload-calibrated code review and vulnerability scanning dividing full codebase audits into Tier 1 (fast broad triage scan via single frontier model) and Tier 2 (isolated adversarial cross-verification on High/Critical findings).
+
+### Scientific benchmark artifacts
+
+The runner uses an isolated output directory with a configuration manifest, per-case checkpoint, and score report. It records candidate, reranked, and supplied evidence for the measured workspace generation path. The report separates quality, coverage, provider-reported usage, and timing. See the [scientific evaluation methodology](EVALUATION_METHODOLOGY.md) for the run procedure and the limits of the current pilot.

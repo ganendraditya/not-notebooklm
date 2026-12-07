@@ -192,7 +192,8 @@ def _create_llm_instance(
     model: str,
     temperature: float,
     max_tokens: int,
-    timeout: float
+    timeout: float,
+    async_http_client: Any = None,
 ) -> Optional[Any]:
     """
     Factory helper to instantiate either an OpenAI-compatible or direct Anthropic Claude LLM client.
@@ -225,6 +226,7 @@ def _create_llm_instance(
             max_tokens=max_tokens,
             temperature=temperature,
             timeout=timeout,
+            **({"async_http_client": async_http_client} if async_http_client is not None else {}),
         )
     except Exception as e:
         logger.warning(f"[LLM Factory] Failed to initialize OpenAILike LLM ({model}): {e}")
@@ -479,7 +481,8 @@ def get_candidate_llm_chain(
 async def astream_llm_response(
     target_llm: Any,
     chat_msgs: list,
-    on_delta: Optional[Callable[[str], Any]] = None
+    on_delta: Optional[Callable[[str], Any]] = None,
+    on_response: Optional[Callable[[Any], None]] = None,
 ) -> str:
     """
     Executes an LLM chat request with progressive token streaming if on_delta is provided.
@@ -491,6 +494,8 @@ async def astream_llm_response(
             full_content = ""
             in_hidden_metadata = False
             async for chunk in response_stream:
+                if on_response:
+                    on_response(chunk)
                 token = chunk.delta or ""
                 if token:
                     prev_len = len(full_content)
@@ -517,6 +522,8 @@ async def astream_llm_response(
             logger.warning(f"[LLM Factory] astream_chat error ({e}), falling back to achat")
 
     resp = await target_llm.achat(chat_msgs)
+    if on_response:
+        on_response(resp)
     full_content = resp.message.content or ""
     if on_delta and full_content:
         visible_content = re.sub(r'<!--\s*(?:CITATION_MAP|SOURCES_DATA)[\s\S]*?(?:-->|$)', '', full_content).strip()

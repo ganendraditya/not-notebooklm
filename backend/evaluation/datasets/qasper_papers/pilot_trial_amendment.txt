@@ -1,0 +1,3 @@
+# Cedar protocol amendment — synthetic evaluation fixture
+Page 1
+The original plan listed week 8 as the primary endpoint. The signed amendment changed the primary endpoint to week 12 before enrollment. The authors did not publish a week 8 primary response result.

@@ -61,14 +61,11 @@ Synthesize multiple papers into comparative review matrices. Each finding is tag
 
 ## Empirical Benchmarking & Evaluation
 
-To evaluate retrieval, synthesis, and citation accuracy, NotbookLM is benchmarked against public research questions from peer-reviewed scientific datasets rather than ad-hoc queries.
+The [scientific evaluation methodology](docs/EVALUATION_METHODOLOGY.md) covers dataset selection, run manifests, evidence tracing, and failure accounting. The current development pilot includes 24 public-reference, app-workflow, and controlled cases. The conversational memory suite covers a different set of behaviors.
 
-Performance is audited across established open-source evaluation tools and research benchmark protocols on a **100-case scientific benchmark** (evaluated under deterministic greedy decoding `temperature=0.0`):
-* **25 Single-Paper Deep Dives:** AllenAI QASPER test split (full-text 15–35 page arXiv papers with tables and empirical metrics).
-* **15 Multi-Paper Comparative Synthesis:** Curated multi-document workspaces comparing 2–3 research papers in structured tables.
-* **10 Biomedical Claim Verifications:** AllenAI SciFact claims testing evidence attribution and false-premise rejection.
+### Historical scientific benchmark
 
-### Production Scorecard (100-Case Multi-Paper Scientific Benchmark)
+The figures below document an earlier 100-case run with a specific gateway configuration. The dataset includes 25 cases each from QASPER, SciFact, multi-paper synthesis, and unanswerable controls. See [issue #37](https://github.com/ganendraditya/not-notebooklm/issues/37) for subsequent findings about grading failures, reconstructed evidence, and reporting coverage.
 
 | Evaluation Dimension | Benchmark Score | Evaluator Breakdown & Methodology |
 | :--- | :---: | :--- |
@@ -84,9 +81,9 @@ Performance is audited across established open-source evaluation tools and resea
 > * **System Under Test (NotbookLM Core Pipeline):**  
 >   * **Main LLM (`gemini-3.8-flash-high`):** Powers full-manuscript reading, multi-paper comparative synthesis tables, and grounded academic drafting.  
 >   * **Fast LLM (`gemini-3.7-flash-low`):** Handles operational micro-tasks (on-demand citation highlight passage extraction, metadata inspection, and query intent classification).  
-> * **Evaluator Judge (`gemini-3.1-pro-low`):** Assigned as the independent evaluation judge across all six evaluation tools and protocols (RAGAS, DeepEval, TruLens, Promptfoo, Princeton ALCE, and LlamaIndex) under greedy decoding (`temperature=0.0`).  
+> * **Evaluator Judge (`gemini-3.1-pro-low`):** Served as the shared evaluator model across the six tools and protocols (RAGAS, DeepEval, TruLens, Promptfoo, Princeton ALCE, and LlamaIndex) under greedy decoding (`temperature=0.0`).
 > * **Methodological Note on RAGAS ($N=38$):** RAGAS multi-statement atomic claim decomposition evaluates all 38 extractive QASPER cases. It is intentionally omitted on 2 unanswerable cases and 10 SciFact verification claims to prevent false penalties on negative abstention.  
-> * **Reproducibility Note:** Decoding temperature is locked to `0.0` to maximize determinism. However, due to the inherent non-deterministic nature of LLM inference (provider-side GPU batching and dual-sided LLM-as-a-judge dynamics), replication runs may still exhibit slight score variations even when using the exact same model pairing. Running the benchmark with alternative backends (e.g. GPT-4o, Claude, or local open-weights models) will naturally yield distinct quantitative figures.
+> * **Reproducibility Note:** The historical run used temperature `0.0`. However, due to the inherent non-deterministic nature of LLM inference (provider-side GPU batching and dual-sided LLM-as-a-judge dynamics), replication runs may still exhibit slight score variations even when using the exact same model pairing. Running the benchmark with alternative backends (e.g. GPT-4o, Claude, or local open-weights models) will naturally yield distinct quantitative figures.
 
 ### Conversational Memory Scorecard (100-Case Needle-In-A-Haystack Matrix)
 

@@ -3,7 +3,7 @@ import re
 import json
 import asyncio
 import logging
-from typing import List, Tuple, Dict, Any, Optional, Callable
+from typing import List, Tuple, Dict, Any, Optional, Callable, TypedDict
 from llama_index.core.llms import ChatMessage as LlamaChatMessage, MessageRole
 from database import SessionLocal, Document as DBDocument
 from rag.prompts import get_workspace_analysis_system_prompt
@@ -18,6 +18,26 @@ from rag.token_budget import (
 )
 
 logger = logging.getLogger("uvicorn.error")
+
+class WorkspaceEvidenceTrace(TypedDict, total=False):
+    mode: str
+    candidates: list[dict[str, Any]]
+    selected: list[dict[str, Any]]
+    packed: list[dict[str, Any]]
+    generator_context: str
+    reported_model: str
+    usage: dict[str, int]
+
+
+def _trace_node(node: Any) -> dict[str, Any]:
+    metadata = node.node.metadata
+    return {
+        "id": node.node.node_id,
+        "filename": metadata.get("filename"),
+        "page": metadata.get("page_label") or metadata.get("page"),
+        "text": node.node.get_content(),
+    }
+
 
 def extract_key_sentences_from_chunk(text: str, limit: int = 2) -> List[str]:
     """Extracts 1-2 distinct, substantive verbatim sentences from a chunk for grounding."""
@@ -164,7 +184,8 @@ async def _retrieve_hybrid_workspace_context(
     db_records: Dict[str, Any],
     report_status: Optional[Callable] = None,
     max_rag_tokens: int = 6000,
-    model_name: Optional[str] = None
+    model_name: Optional[str] = None,
+    evidence_trace: Optional[WorkspaceEvidenceTrace] = None,
 ) -> Tuple[str, Dict[str, List[str]]]:
     """
     Hybrid semantic retrieval for large workspaces (> 4 documents):
@@ -229,6 +250,9 @@ async def _retrieve_hybrid_workspace_context(
         else:
             nodes = await asyncio.to_thread(retriever.retrieve, query)
 
+        if evidence_trace is not None:
+            evidence_trace['candidates'] = [_trace_node(node) for node in nodes]
+
         if nodes:
             if report_status:
                 await report_status("Reranking most relevant excerpts with Cross-Encoder...")
@@ -257,6 +281,10 @@ async def _retrieve_hybrid_workspace_context(
             if not selected_nodes:
                 selected_nodes = nodes[:12]
 
+            if evidence_trace is not None:
+                evidence_trace['selected'] = [_trace_node(node) for node in selected_nodes]
+                evidence_trace['packed'] = []
+
             total_tokens = count_tokens(catalog_text, model_name=model_name)
             for idx, n in enumerate(selected_nodes, start=1):
                 fname = n.node.metadata.get("filename", "Dokumen")
@@ -276,12 +304,16 @@ async def _retrieve_hybrid_workspace_context(
                     remaining_budget = max(0, max_rag_tokens - total_tokens)
                     if remaining_budget >= 150:
                         packed_chunk = pack_text_into_token_budget(chunk_text, remaining_budget, model_name=model_name)
+                        if evidence_trace is not None:
+                            evidence_trace['packed'].append({**_trace_node(n), 'text': packed_chunk, 'truncated': True})
                         retrieved_blocks.append(
                             f"--- RELEVANT EXCERPT Document [{doc_idx}] (Source: {fname}{sec_lbl}) ---\n{packed_chunk}"
                         )
                     break
 
                 retrieved_blocks.append(block_candidate)
+                if evidence_trace is not None:
+                    evidence_trace['packed'].append({**_trace_node(n), 'truncated': False})
                 total_tokens += block_tokens
 
                 doc_key = str(doc_idx)
@@ -294,6 +326,8 @@ async def _retrieve_hybrid_workspace_context(
         logger.warning(f"[Workspace Hybrid] Vector retrieval encountered error: {e}")
 
     if retrieved_blocks:
+        if evidence_trace is not None:
+            evidence_trace['mode'] = 'retrieval'
         return (
             f"{catalog_text}\n\n"
             f"=== DEEP EXCERPTS FROM DOCUMENTS RELEVANT TO QUERY ({len(retrieved_blocks)} HIGHEST-RANKED SECTIONS) ===\n\n"
@@ -302,6 +336,8 @@ async def _retrieve_hybrid_workspace_context(
         )
     else:
         # Fallback if vector index has no chunks yet: use compact snippets with budget protection
+        if evidence_trace is not None:
+            evidence_trace['mode'] = 'fallback_excerpt'
         per_doc_fallback = max(500, max_rag_tokens // max(1, total_docs))
         loaded_results = await asyncio.gather(
             *(_load_single_doc_snippet_async(
@@ -322,7 +358,8 @@ async def handle_workspace_analysis_pipeline(
     formatted_history: List[LlamaChatMessage],
     target_llm,
     report_status,
-    on_delta: Optional[Callable[[str], Any]] = None
+    on_delta: Optional[Callable[[str], Any]] = None,
+    evidence_trace: Optional[WorkspaceEvidenceTrace] = None,
 ) -> str:
     """Direct full-context or hybrid semantic comparative synthesis for workspace documents with dynamic token waterfall."""
     db_records: Dict[str, Any] = {}
@@ -419,6 +456,8 @@ async def handle_workspace_analysis_pipeline(
         is_compact_workspace = False
 
     if is_compact_workspace:
+        if evidence_trace is not None:
+            evidence_trace["mode"] = "direct"
         await report_status("Reading full content of loaded workspace documents...")
         per_doc_budget = max(max_single_doc_tokens, direct_context_threshold // max(1, total_doc_count))
 
@@ -450,7 +489,8 @@ async def handle_workspace_analysis_pipeline(
             db_records=db_records,
             report_status=report_status,
             max_rag_tokens=token_budget.max_rag_tokens,
-            model_name=model_name
+            model_name=model_name,
+            evidence_trace=evidence_trace
         )
 
     system_msg = LlamaChatMessage(
@@ -470,7 +510,29 @@ async def handle_workspace_analysis_pipeline(
     ]
     
     await report_status("Synthesizing comparative findings and formatting response...")
-    raw_content = await astream_llm_response(target_llm, chat_msgs, on_delta=on_delta)
+    if evidence_trace is None:
+        raw_content = await astream_llm_response(target_llm, chat_msgs, on_delta=on_delta)
+    else:
+        evidence_trace["generator_context"] = context_msg.content or ""
+
+        def capture_response(response: Any) -> None:
+            raw = getattr(response, "raw", None)
+            get = raw.get if isinstance(raw, dict) else lambda name: getattr(raw, name, None)
+            if isinstance(model := get("model"), str):
+                evidence_trace["reported_model"] = model
+            usage = get("usage")
+            if usage is None and (extra := get("x_groq")) is not None:
+                usage = extra.get("usage") if isinstance(extra, dict) else getattr(extra, "usage", None)
+            fields = ("prompt_tokens", "completion_tokens", "total_tokens")
+            values = {}
+            for field in fields:
+                value = usage.get(field) if isinstance(usage, dict) else getattr(usage, field, None)
+                if type(value) is int and value >= 0:
+                    values[field] = value
+            if values:
+                evidence_trace["usage"] = values
+
+        raw_content = await astream_llm_response(target_llm, chat_msgs, on_delta=on_delta, on_response=capture_response)
 
     clean_text, llm_citations = extract_structured_citations(raw_content)
 

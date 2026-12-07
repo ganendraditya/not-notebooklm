@@ -26,6 +26,7 @@ class ALCEStatementCitation(BaseModel):
 
 
 class ALCEReport(BaseModel):
+    unavailable_statements: int = 0
     """Evaluation output adhering to Princeton ALCE citation quality standards."""
     citation_recall: float = Field(
         default=1.0, ge=0.0, le=1.0,
@@ -204,15 +205,10 @@ async def evaluate_alce_citation_quality(
 
     for idx, stmt in enumerate(statements, 1):
         cited_tags = list(dict.fromkeys(re.findall(r'\[(\d+)\]', stmt)))
-        # In single-document contexts, all factual statements implicitly anchor to Document 1
-        if not cited_tags and len(source_docs_map) == 1:
-            cited_tags = ["1"]
 
         has_cits = len(cited_tags) > 0
         if not has_cits:
-            # Empirical statements with numbers without citations in multi-doc are penalized
-            has_numbers = bool(re.search(r'\b\d+[\.,]?\d*\b', stmt))
-            s_rec = 0.0 if has_numbers else 1.0
+            s_rec = 0.0
             uncited_recall_scores.append(s_rec)
             evaluated_details.append(
                 ALCEStatementCitation(statement=stmt, cited_docs=[], has_citations=False, recall=s_rec)
@@ -222,7 +218,7 @@ async def evaluate_alce_citation_quality(
 
     if not cited_stmts_info:
         report.citation_recall = round(sum(uncited_recall_scores) / len(uncited_recall_scores), 3) if uncited_recall_scores else 1.0
-        report.citation_precision = 1.0
+        report.citation_precision = 0.0
         report.statement_details = evaluated_details
         return report
 
@@ -283,26 +279,18 @@ async def evaluate_alce_citation_quality(
 
     for idx, stmt, tags in cited_stmts_info:
         audit_item = data_by_idx.get(idx)
-        if audit_item is not None:
-            is_supp = bool(audit_item.get("is_supported", True))
-            cit_map = audit_item.get("citations", {})
-            prec_dict = {}
-            for t in tags:
-                p_val = 1.0 if (is_supp and cit_map.get(str(t), True)) else 0.0
-                prec_dict[str(t)] = p_val
-                precision_scores.append(p_val)
-        else:
-            # Resilient fallback: evaluate statement against cited documents directly via term verification
-            prec_dict = {}
-            has_support = False
-            for t in tags:
-                d_text = source_docs_map.get(str(t), "")
-                t_match = verify_statement_in_doc(stmt, d_text)
-                prec_dict[str(t)] = 1.0 if t_match else 0.0
-                precision_scores.append(1.0 if t_match else 0.0)
-                if t_match:
-                    has_support = True
-            is_supp = has_support
+        cit_map = audit_item.get("citations") if audit_item else None
+        valid = (
+            audit_item is not None and type(audit_item.get("is_supported")) is bool
+            and isinstance(cit_map, dict) and all(type(cit_map.get(tag)) is bool for tag in tags)
+        )
+        if not valid:
+            report.unavailable_statements += 1
+            continue
+        is_supp = audit_item["is_supported"]
+        prec_dict = {tag: float(is_supp and cit_map[tag] and bool(source_docs_map.get(tag))) for tag in tags}
+        precision_scores.extend(prec_dict.values())
+        is_supp = is_supp and any(prec_dict.values())
 
         s_rec = 1.0 if is_supp else 0.0
         recall_scores.append(s_rec)
@@ -318,7 +306,7 @@ async def evaluate_alce_citation_quality(
         )
 
     report.statement_details = evaluated_details
-    report.citation_recall = round(sum(recall_scores) / len(recall_scores), 3) if recall_scores else 1.0
-    report.citation_precision = round(sum(precision_scores) / len(precision_scores), 3) if precision_scores else 1.0
+    report.citation_recall = round(sum(recall_scores) / len(recall_scores), 3) if recall_scores else 0.0
+    report.citation_precision = round(sum(precision_scores) / len(precision_scores), 3) if precision_scores else 0.0
 
     return report
