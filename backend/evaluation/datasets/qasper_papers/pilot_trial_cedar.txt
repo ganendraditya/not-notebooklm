@@ -1,0 +1,8 @@
+# Cedar trial — synthetic evaluation fixture
+Page 1
+The trial randomized 75 patients. At week 12, 45 patients returned for follow-up. Thirty of the 45 returning patients met the primary response criterion. The primary response analysis used the follow-up cohort.
+Page 2 — Table 1
+Arm        Week 4 symptoms       Week 12 symptoms
+Treat      21 / 37               12 / 32
+Control    23 / 38               16 / 32
+Table denominators describe respondents for that outcome. The trial reported symptoms as counts of respondents; the primary response criterion was a separate outcome.

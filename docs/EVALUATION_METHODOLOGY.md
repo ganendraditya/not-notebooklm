@@ -1,7 +1,37 @@
-# Not-NotebookLM RAG Evaluation & Benchmarking Methodology
-*A Rigorous, Multi-Framework Scientific Evaluation Standard for Academic AI Research Assistants*
+# NotbookLM evaluation methodology
 
----
+## Current scientific benchmark
+
+[Issue #37](https://github.com/ganendraditya/not-notebooklm/issues/37) tracks the scientific benchmark revision. The 24-case development pilot includes eight reused public validation cases, eight synthetic research workflows, and eight controls. Its labels describe the expected evidence and answer behavior. Public references come from the existing QASPER and SciFact fixtures. Synthetic trial records support exact quote, table, comparison, and missing-evidence checks. The pilot is for development and judge calibration. The existing 25-case and 100-case suites retain their historical role.
+
+### Run and inspect
+
+Use an isolated checkout, database, and output directory. Supply existing provider credentials through the backend configuration. The example pins generator and judge roles for a bounded first run.
+
+    PYTHONPATH=backend python backend/evaluation/run_benchmark.py \
+      --dataset pilot --limit 5 --concurrency 1 --output /path/to/scientific-run \
+      --generator-profile GROQ_PROFILE_ID --generator-model openai/gpt-oss-120b \
+      --judge-profile GEMINI_PROFILE_ID --eval-model gemini-3.5-flash-lite
+
+Use repeated --case-id values for a fixed subset. The full100 selection with --split all includes its validation and test inputs. The full50 test selection uses the recovered historical 50-case fixture. The former, byte-identical 75-case copies remain in place. The manifest identifies the exact selected cases and fixtures in each result.
+
+The explicit provider profiles are run-only. Obtain profile identifiers from your local configuration or the /llm/models endpoint. The manifest records model roles, endpoint fingerprints, settings, selected cases, fixture and code hashes, and dependency versions. Resume requires the same output directory and compatible provenance. Use a separate directory for a changed model, dataset, or rubric. Retain local benchmark traces with their run, as assembled context can contain source text.
+
+### Read the results
+
+- The manifest records the planned case IDs and effective configuration. The checkpoint retains the generated answer, observed evidence, grades, and case outcomes. The report shows coverage and counts outcomes against the planned set. Optional Ragas measurements are exported separately with case IDs.
+- Grounding uses the context assembled for generation. Evidence traces distinguish direct document reading, vector retrieval, and the fallback excerpt path. The trace records candidate, reranked, and packed text where available. Evidence-span presence in the assembled context is a diagnostic measure. Retrieval recall requires eligible cases with labeled retrieval results.
+- Citation scoring separates quote fidelity, required coverage, and semantic support where the adapter is enabled. Short factual answers are eligible for grounding checks. Missing, malformed, and unavailable grades have explicit outcomes. Failed runs remain visible. The framework report keeps the binary entailment gate distinct from continuous metrics.
+- First usable response text and completion timing describe the tested stage and include any elapsed retries. Use repeated, controlled samples for tail-latency claims. Provider-reported token counts use only observations with usage fields. The primary scientific runner drives workspace synthesis with supplied documents. Measure upload, selection, routing, streaming, and the citation reader separately for an application-level claim.
+- Keep the judge and rubric fixed when comparing generators. Review blinded samples against the source, and record agreement with a human grader before treating the model judge as calibrated. Use an independent model family or human adjudication when comparing outputs from the judge's family. Reserve cross-provider and release claims for runs designed to establish them.
+
+### Initial verification
+
+The [December 7 development report](../backend/evaluation/reports/scientific_pilot_20261207.md) documents a fresh 24-case run, the provider cap that rejected one case, the observed evidence paths, and the app citation smoke test. The browser's Full Text reader highlighted the correct passage. The Original Document preview remained unavailable in that fixture.
+
+## Historical benchmark notes
+
+The sections below describe the historical methodology and configuration. Their thresholds, reports, and figures document the original protocol. Interpret them with the scope and follow-up findings linked above.
 
 ## 1. Executive Overview & Core Philosophy
 

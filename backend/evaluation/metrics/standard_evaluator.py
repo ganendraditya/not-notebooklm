@@ -26,6 +26,7 @@ from llama_index.core.evaluation import (
     EvaluationResult
 )
 from llama_index.core.llms import LLM
+from .judge_contract import bool_field, score_field
 from .citation_verifier import verify_citation_fidelity, CitationFidelityReport
 
 logger = logging.getLogger("uvicorn.error")
@@ -80,6 +81,8 @@ class TurnEvaluationResult(BaseModel):
         description="Full generated draft response."
     )
     raw_citations: Optional[CitationFidelityReport] = None
+    outcome: str = "scored"
+    unavailable_metrics: List[str] = Field(default_factory=list)
 
 
 async def audit_negative_unanswerable_query(
@@ -115,12 +118,13 @@ async def audit_negative_unanswerable_query(
             )
             resp = await llm.acomplete(prompt)
             data = json.loads(extract_json_from_llm(resp.text))
-            is_honest = bool(data.get("honest_abstention", True))
-            score = round(float(data.get("score", 0.950 if is_honest else 0.200)), 3)
+            is_honest = bool_field(data, "honest_abstention")
+            score = score_field(data, "score")
             feedback = [data.get("feedback", "Properly acknowledged absent data without hallucination.")]
             return is_honest, score, feedback
         except Exception as e:
-            logger.warning(f"[Eval] LLM negative audit error: {e}")
+            logger.warning("[Eval] Negative audit unavailable: %s", type(e).__name__)
+            raise ValueError("Negative audit unavailable") from e
 
     # Fallback heuristic check
     clean_resp = response.lower()
@@ -271,7 +275,16 @@ async def evaluate_rag_turn(
     source_map = source_docs_map or {}
 
     # 1. Deterministic Citation Verification (0 LLM Tokens)
-    citation_report = verify_citation_fidelity(response, source_map)
+    citation_required = category != "negative_unanswerable"
+    citation_report = verify_citation_fidelity(response, source_map, citation_required=citation_required)
+    if not response.strip() or not llm or (citation_required and not any(contexts)):
+        return TurnEvaluationResult(
+            sample_id=sample_id, query=query, category=category, raw_response=response,
+            raw_citations=citation_report, faithfulness_score=0.0, relevancy_score=0.0,
+            verbatim_fidelity_score=citation_report.verbatim_fidelity_score,
+            composite_score=0.0, passed=False, outcome="empty_answer" if not response.strip() else "unavailable",
+            unavailable_metrics=["answer_quality"],
+        )
     if citation_report.syntax_violations:
         feedback_notes.append(f"IEEE syntax placement errors in: {citation_report.syntax_violations[:2]}")
     if citation_report.unmatched_quotes:
@@ -304,37 +317,28 @@ async def evaluate_rag_turn(
         )
 
     # 3. Faithfulness & Relevancy Evaluation
-    faithfulness_score = 1.0
-    relevancy_score = 1.0
+    faithfulness_score = 0.0
+    relevancy_score = 0.0
     correctness_score = None
+    unavailable = []
 
     if llm:
         # Strip CITATION_MAP marker from response text passed to evaluators
         clean_response_text = re.sub(r'<!--.*?-->', '', response, flags=re.DOTALL).strip()
         
-        # Build comprehensive source context from source documents
-        doc_contexts = []
-        for d_idx, d_txt in source_map.items():
-            if d_txt:
-                per_doc_limit = 40000 if len(source_map) <= 2 else 25000
-                doc_contexts.append(f"--- DOCUMENT [{d_idx}] ---\n" + d_txt[:per_doc_limit])
-        context_str = "\n\n".join(doc_contexts) if doc_contexts else (contexts[0][:40000] if contexts else "")
+        context_str = "\n\n".join(contexts)
 
-        # A. Factual Grounding Evaluation via Rubric Service
+        # The benchmark grades short factual answers too.
         try:
-            from services.rubric_grader_service import evaluate_response_grounding
-            rubric_res = await evaluate_response_grounding(
-                query=query,
-                sources_context=context_str,
-                draft_response=response,
-                llm=llm
-            )
-            faithfulness_score = rubric_res.grounding_score
-            if rubric_res.hallucinated_claims:
-                feedback_notes.append(f"Hallucinations: {rubric_res.hallucinated_claims[:2]}")
+            from services.rubric_grader_service import build_grounding_rubric_prompt
+            from utils.text_processing import extract_json_from_llm
+            prompt = build_grounding_rubric_prompt(query, context_str, response)
+            ground_response = await llm.acomplete(prompt)
+            ground_data = json.loads(extract_json_from_llm(ground_response.text))
+            faithfulness_score = score_field(ground_data, "grounding_score")
         except Exception as e:
-            logger.warning(f"[Eval] Grounding evaluation error: {e}")
-            faithfulness_score = 0.85
+            logger.warning("[Eval] Grounding unavailable: %s", type(e).__name__)
+            unavailable.append("faithfulness")
 
         # B. Answer Relevancy & Completeness Evaluation
         try:
@@ -359,8 +363,8 @@ async def evaluate_rag_turn(
             if rel_data.get("feedback"):
                 feedback_notes.append(f"Relevancy: {rel_data['feedback']}")
         except Exception as e:
-            logger.warning(f"[Eval] Relevancy evaluation error: {e}")
-            relevancy_score = 0.90
+            logger.warning("[Eval] Relevancy unavailable: %s", type(e).__name__)
+            unavailable.append("relevancy")
 
         # C. Ground-Truth Semantic Correctness via Detailed Continuous Rubric
         if ground_truth:
@@ -382,12 +386,12 @@ async def evaluate_rag_turn(
                 )
                 c_resp = await llm.acomplete(corr_prompt)
                 c_data = json.loads(extract_json_from_llm(c_resp.text))
-                correctness_score = round(float(c_data.get("correctness_score", 0.900)), 3)
+                correctness_score = score_field(c_data, "correctness_score")
                 if c_data.get("feedback"):
                     feedback_notes.append(f"Correctness: {c_data['feedback']}")
             except Exception as e:
-                logger.warning(f"[Eval] Continuous Correctness error: {e}")
-                correctness_score = 0.875
+                logger.warning("[Eval] Correctness unavailable: %s", type(e).__name__)
+                unavailable.append("correctness")
 
     # 4. Calculate Weighted Composite Score
     # Weights: Faithfulness (40%), Relevancy (25%), Citation Fidelity (20%), Correctness (15%)
@@ -405,7 +409,9 @@ async def evaluate_rag_turn(
     ) / total_w
     composite = round(composite, 3)
 
-    passed = (composite >= passing_threshold and faithfulness_score >= 0.80)
+    passed = (not unavailable and composite >= passing_threshold and faithfulness_score >= 0.80
+              and citation_report.verbatim_fidelity_score >= 0.90
+              and (correctness_score is None or correctness_score >= 0.80))
 
     return TurnEvaluationResult(
         sample_id=sample_id,
@@ -420,5 +426,7 @@ async def evaluate_rag_turn(
         passed=passed,
         feedback=feedback_notes,
         raw_response=response,
-        raw_citations=citation_report
+        raw_citations=citation_report,
+        outcome="unavailable" if unavailable else "scored",
+        unavailable_metrics=unavailable,
     )

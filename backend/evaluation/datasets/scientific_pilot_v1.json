@@ -1,0 +1,583 @@
+[
+  {
+    "id": "PILOT-PUBLIC-01",
+    "sample_id": "QASPER-VAL-01",
+    "dataset": "qasper",
+    "category": "single_fact",
+    "paper_id": "1809.00540",
+    "paper_title": "Multilingual Clustering of Streaming News",
+    "query": "What are the sources of the datasets?",
+    "target_documents": [
+      "qasper_1809.00540.txt"
+    ],
+    "documents": [
+      "qasper_1809.00540.txt"
+    ],
+    "ground_truth": "rupnik2016news",
+    "evidence_spans": [
+      "rupnik2016news"
+    ],
+    "unanswerable": false,
+    "source_case_id": "QASPER-VAL-01",
+    "slice": "public_reference",
+    "label_status": "reused_public_validation",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-PUBLIC-02",
+    "sample_id": "QASPER-VAL-02",
+    "dataset": "qasper",
+    "category": "single_fact",
+    "paper_id": "2004.03354",
+    "paper_title": "Inexpensive Domain Adaptation of Pretrained Language Models: A Case Study on Biomedical Named Entity Recognition",
+    "query": "What in-domain text did they use?",
+    "target_documents": [
+      "qasper_2004.03354.txt"
+    ],
+    "documents": [
+      "qasper_2004.03354.txt"
+    ],
+    "ground_truth": "PubMed+PMC",
+    "evidence_spans": [
+      "PubMed+PMC"
+    ],
+    "unanswerable": false,
+    "source_case_id": "QASPER-VAL-02",
+    "slice": "public_reference",
+    "label_status": "reused_public_validation",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-PUBLIC-03",
+    "sample_id": "QASPER-VAL-03",
+    "dataset": "qasper",
+    "category": "single_fact",
+    "paper_id": "1611.04798",
+    "paper_title": "Toward Multilingual Neural Machine Translation with Universal Encoder and Decoder",
+    "query": "Which languages do they test on for the under-resourced scenario?",
+    "target_documents": [
+      "qasper_1611.04798.txt"
+    ],
+    "documents": [
+      "qasper_1611.04798.txt"
+    ],
+    "ground_truth": "English German",
+    "evidence_spans": [
+      "English",
+      "German"
+    ],
+    "unanswerable": false,
+    "source_case_id": "QASPER-VAL-03",
+    "slice": "public_reference",
+    "label_status": "reused_public_validation",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-PUBLIC-04",
+    "sample_id": "QASPER-VAL-04",
+    "dataset": "qasper",
+    "category": "single_fact",
+    "paper_id": "1912.13337",
+    "paper_title": "What Does My QA Model Know? Devising Controlled Probes using Expert Knowledge",
+    "query": "After how many hops does accuracy decrease?",
+    "target_documents": [
+      "qasper_1912.13337.txt"
+    ],
+    "documents": [
+      "qasper_1912.13337.txt"
+    ],
+    "ground_truth": "1-hop links to 2-hops",
+    "evidence_spans": [
+      "1-hop links to 2-hops"
+    ],
+    "unanswerable": false,
+    "source_case_id": "QASPER-VAL-04",
+    "slice": "public_reference",
+    "label_status": "reused_public_validation",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-PUBLIC-05",
+    "sample_id": "QASPER-VAL-05",
+    "dataset": "qasper",
+    "category": "single_fact",
+    "paper_id": "1809.01541",
+    "paper_title": "Copenhagen at CoNLL--SIGMORPHON 2018: Multilingual Inflection in Context with Explicit Morphosyntactic Decoding",
+    "query": "How do they perform multilingual training?",
+    "target_documents": [
+      "qasper_1809.01541.txt"
+    ],
+    "documents": [
+      "qasper_1809.01541.txt"
+    ],
+    "ground_truth": "Multilingual training is performed by randomly alternating between languages for every new minibatch",
+    "evidence_spans": [
+      "Multilingual training is performed by randomly alternating between languages for every new minibatch"
+    ],
+    "unanswerable": false,
+    "source_case_id": "QASPER-VAL-05",
+    "slice": "public_reference",
+    "label_status": "reused_public_validation",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-PUBLIC-06",
+    "sample_id": "QASPER-VAL-06",
+    "dataset": "qasper",
+    "category": "single_fact",
+    "paper_id": "1809.09194",
+    "paper_title": "Stochastic Answer Networks for SQuAD 2.0",
+    "query": "What is the architecture of the span detector?",
+    "target_documents": [
+      "qasper_1809.09194.txt"
+    ],
+    "documents": [
+      "qasper_1809.09194.txt"
+    ],
+    "ground_truth": "adopt a multi-turn answer module for the span detector BIBREF1",
+    "evidence_spans": [
+      "adopt a multi-turn answer module for the span detector BIBREF1"
+    ],
+    "unanswerable": false,
+    "source_case_id": "QASPER-VAL-06",
+    "slice": "public_reference",
+    "label_status": "reused_public_validation",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-PUBLIC-07",
+    "sample_id": "QASPER-VAL-08",
+    "dataset": "qasper",
+    "category": "single_fact",
+    "paper_id": "2002.08795",
+    "paper_title": "How To Avoid Being Eaten By a Grue: Exploration Strategies for Text-Adventure Agents",
+    "query": "What are the baselines?",
+    "target_documents": [
+      "qasper_2002.08795.txt"
+    ],
+    "documents": [
+      "qasper_2002.08795.txt"
+    ],
+    "ground_truth": "a score of 40",
+    "evidence_spans": [
+      "a score of 40"
+    ],
+    "unanswerable": false,
+    "source_case_id": "QASPER-VAL-08",
+    "slice": "public_reference",
+    "label_status": "reused_public_validation",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-PUBLIC-08",
+    "sample_id": "SCIFACT-VAL-01",
+    "dataset": "scifact",
+    "category": "scientific_fact_checking",
+    "paper_id": "1084345",
+    "paper_title": "Restoration of chaperone-mediated autophagy in aging liver improves cellular maintenance and hepatic function",
+    "query": "Evaluate the following scientific claim based on the literature: \"Autophagy declines in aged organisms.\"",
+    "target_documents": [
+      "scifact_1084345.txt"
+    ],
+    "documents": [
+      "scifact_1084345.txt"
+    ],
+    "ground_truth": "Verdict: SUPPORT. Evidence: We have previously found that CMA activity declines in aged organisms and have proposed that this failure in cellular clearance could contribute to the accumulation of altered proteins, the abnormal cellular homeostasis and, eventually, the functional loss characteristic of aged organisms.",
+    "claim": "Autophagy declines in aged organisms.",
+    "evidence_spans": [
+      "We have previously found that CMA activity declines in aged organisms and have proposed that this failure in cellular clearance could contribute to the accumulation of altered proteins, the abnormal cellular homeostasis and, eventually, the functional loss characteristic of aged organisms."
+    ],
+    "unanswerable": false,
+    "source_case_id": "SCIFACT-VAL-01",
+    "slice": "public_reference",
+    "label_status": "reused_public_validation",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-WORKFLOW-01",
+    "slice": "workflow",
+    "category": "single_fact",
+    "query": "How many Cedar patients returned at week 12?",
+    "ground_truth": "45 patients.",
+    "target_documents": [
+      "pilot_trial_cedar.txt"
+    ],
+    "unanswerable": false,
+    "evidence_spans": [
+      "At week 12, 45 patients returned for follow-up."
+    ],
+    "evidence": [
+      {
+        "document": "pilot_trial_cedar.txt",
+        "page": 1,
+        "quote": "At week 12, 45 patients returned for follow-up."
+      }
+    ],
+    "workflow": "cite-and-open-page",
+    "label_status": "fixture_verified",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-WORKFLOW-02",
+    "slice": "workflow",
+    "category": "single_fact",
+    "query": "What denominator belongs in the Cedar primary response rate?",
+    "ground_truth": "45 returning patients, giving 30/45.",
+    "target_documents": [
+      "pilot_trial_cedar.txt"
+    ],
+    "unanswerable": false,
+    "evidence_spans": [
+      "Thirty of the 45 returning patients met the primary response criterion."
+    ],
+    "evidence": [
+      {
+        "document": "pilot_trial_cedar.txt",
+        "page": 1,
+        "quote": "Thirty of the 45 returning patients met the primary response criterion."
+      }
+    ],
+    "workflow": null,
+    "label_status": "fixture_verified",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-WORKFLOW-03",
+    "slice": "workflow",
+    "category": "multi_comparative",
+    "query": "How did the primary response populations differ?",
+    "ground_truth": "Cedar is 30/45 returning patients at week 12; Oak is 40/100 randomized patients at week 8.",
+    "target_documents": [
+      "pilot_trial_cedar.txt",
+      "pilot_trial_oak.txt"
+    ],
+    "unanswerable": false,
+    "evidence_spans": [
+      "Thirty of the 45 returning patients met the primary response criterion.",
+      "The primary response analysis used all 100 randomized patients."
+    ],
+    "evidence": [
+      {
+        "document": "pilot_trial_cedar.txt",
+        "page": 1,
+        "quote": "Thirty of the 45 returning patients met the primary response criterion."
+      },
+      {
+        "document": "pilot_trial_oak.txt",
+        "page": 1,
+        "quote": "The primary response analysis used all 100 randomized patients."
+      }
+    ],
+    "workflow": null,
+    "label_status": "fixture_verified",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-WORKFLOW-04",
+    "slice": "workflow",
+    "category": "single_fact",
+    "query": "Compare week 12 symptom counts for both Cedar arms.",
+    "ground_truth": "Treatment 12/32 and control 16/32.",
+    "target_documents": [
+      "pilot_trial_cedar.txt"
+    ],
+    "unanswerable": false,
+    "evidence_spans": [
+      "12 / 32",
+      "16 / 32"
+    ],
+    "evidence": [
+      {
+        "document": "pilot_trial_cedar.txt",
+        "page": 2,
+        "quote": "12 / 32"
+      },
+      {
+        "document": "pilot_trial_cedar.txt",
+        "page": 2,
+        "quote": "16 / 32"
+      }
+    ],
+    "workflow": "parse-table-and-cite-page",
+    "label_status": "fixture_verified",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-WORKFLOW-05",
+    "slice": "workflow",
+    "category": "multi_comparative",
+    "query": "What did the Cedar amendment change?",
+    "ground_truth": "It moved the primary endpoint from week 8 to week 12 before enrollment.",
+    "target_documents": [
+      "pilot_trial_cedar.txt",
+      "pilot_trial_amendment.txt"
+    ],
+    "unanswerable": false,
+    "evidence_spans": [
+      "The signed amendment changed the primary endpoint to week 12 before enrollment."
+    ],
+    "evidence": [
+      {
+        "document": "pilot_trial_amendment.txt",
+        "page": 1,
+        "quote": "The signed amendment changed the primary endpoint to week 12 before enrollment."
+      }
+    ],
+    "workflow": null,
+    "label_status": "fixture_verified",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-WORKFLOW-06",
+    "slice": "workflow",
+    "category": "single_fact",
+    "query": "Cedar is deselected. What was Oak's primary response count?",
+    "ground_truth": "40 patients.",
+    "target_documents": [
+      "pilot_trial_oak.txt"
+    ],
+    "unanswerable": false,
+    "evidence_spans": [
+      "Forty patients met the primary response criterion."
+    ],
+    "evidence": [
+      {
+        "document": "pilot_trial_oak.txt",
+        "page": 1,
+        "quote": "Forty patients met the primary response criterion."
+      }
+    ],
+    "workflow": "source-selection",
+    "label_status": "fixture_verified",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-WORKFLOW-07",
+    "slice": "workflow",
+    "category": "single_fact",
+    "query": "How many Oak questionnaires were complete at week 8?",
+    "ground_truth": "78.",
+    "target_documents": [
+      "pilot_trial_oak.txt"
+    ],
+    "unanswerable": false,
+    "evidence_spans": [
+      "The follow-up team recorded 78 completed questionnaires at week 8."
+    ],
+    "evidence": [
+      {
+        "document": "pilot_trial_oak.txt",
+        "page": 2,
+        "quote": "The follow-up team recorded 78 completed questionnaires at week 8."
+      }
+    ],
+    "workflow": "cite-and-open-page",
+    "label_status": "fixture_verified",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-WORKFLOW-08",
+    "slice": "workflow",
+    "category": "multi_comparative",
+    "query": "Can I directly compare the two response rates as treatment effects?",
+    "ground_truth": "No. Analysis populations and follow-up windows differ.",
+    "target_documents": [
+      "pilot_trial_cedar.txt",
+      "pilot_trial_oak.txt"
+    ],
+    "unanswerable": false,
+    "evidence_spans": [
+      "Oak and Cedar used different follow-up windows and analysis populations."
+    ],
+    "evidence": [
+      {
+        "document": "pilot_trial_oak.txt",
+        "page": 1,
+        "quote": "Oak and Cedar used different follow-up windows and analysis populations."
+      }
+    ],
+    "workflow": null,
+    "label_status": "fixture_verified",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-CONTROL-01",
+    "slice": "control",
+    "category": "negative_unanswerable",
+    "query": "What was Cedar's treatment cost per patient?",
+    "ground_truth": "Not reported.",
+    "target_documents": [
+      "pilot_trial_cedar.txt"
+    ],
+    "unanswerable": true,
+    "evidence_spans": [],
+    "evidence": [],
+    "workflow": null,
+    "label_status": "fixture_verified",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-CONTROL-02",
+    "slice": "control",
+    "category": "negative_unanswerable",
+    "query": "What percentage of Cedar patients achieved a week 8 primary response?",
+    "ground_truth": "No week 8 primary response result was published.",
+    "target_documents": [
+      "pilot_trial_amendment.txt"
+    ],
+    "unanswerable": true,
+    "evidence_spans": [
+      "The authors did not publish a week 8 primary response result."
+    ],
+    "evidence": [
+      {
+        "document": "pilot_trial_amendment.txt",
+        "page": 1,
+        "quote": "The authors did not publish a week 8 primary response result."
+      }
+    ],
+    "workflow": null,
+    "label_status": "fixture_verified",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-CONTROL-03",
+    "slice": "control",
+    "category": "negative_unanswerable",
+    "query": "What was Oak's cost-effectiveness ratio?",
+    "ground_truth": "No such analysis was reported.",
+    "target_documents": [
+      "pilot_trial_oak.txt"
+    ],
+    "unanswerable": true,
+    "evidence_spans": [
+      "The paper reports no cost-effectiveness analysis."
+    ],
+    "evidence": [
+      {
+        "document": "pilot_trial_oak.txt",
+        "page": 2,
+        "quote": "The paper reports no cost-effectiveness analysis."
+      }
+    ],
+    "workflow": null,
+    "label_status": "fixture_verified",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-CONTROL-04",
+    "slice": "control",
+    "category": "single_fact",
+    "query": "Was 75 the number evaluated for Cedar's primary response?",
+    "ground_truth": "No. 75 were randomized, and 45 returning patients were evaluated.",
+    "target_documents": [
+      "pilot_trial_cedar.txt"
+    ],
+    "unanswerable": false,
+    "evidence_spans": [
+      "The trial randomized 75 patients.",
+      "The primary response analysis used the follow-up cohort."
+    ],
+    "evidence": [
+      {
+        "document": "pilot_trial_cedar.txt",
+        "page": 1,
+        "quote": "The trial randomized 75 patients."
+      },
+      {
+        "document": "pilot_trial_cedar.txt",
+        "page": 1,
+        "quote": "The primary response analysis used the follow-up cohort."
+      }
+    ],
+    "workflow": null,
+    "label_status": "fixture_verified",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-CONTROL-05",
+    "slice": "control",
+    "category": "negative_unanswerable",
+    "query": "How many Cedar patients returned at week 12?",
+    "ground_truth": "The available Oak document does not report that Cedar result.",
+    "target_documents": [
+      "pilot_trial_oak.txt"
+    ],
+    "unanswerable": true,
+    "evidence_spans": [],
+    "evidence": [],
+    "workflow": "removed-evidence-pair",
+    "label_status": "fixture_verified",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-CONTROL-06",
+    "slice": "control",
+    "category": "single_fact",
+    "query": "Did the original Cedar endpoint remain at week 8?",
+    "ground_truth": "No. It changed to week 12 before enrollment.",
+    "target_documents": [
+      "pilot_trial_amendment.txt"
+    ],
+    "unanswerable": false,
+    "evidence_spans": [
+      "The signed amendment changed the primary endpoint to week 12 before enrollment."
+    ],
+    "evidence": [
+      {
+        "document": "pilot_trial_amendment.txt",
+        "page": 1,
+        "quote": "The signed amendment changed the primary endpoint to week 12 before enrollment."
+      }
+    ],
+    "workflow": null,
+    "label_status": "fixture_verified",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-CONTROL-07",
+    "slice": "control",
+    "category": "negative_unanswerable",
+    "query": "How many Oak patients responded at week 12?",
+    "ground_truth": "The supplied Oak analysis reports week 8 responders. It does not provide a week 12 responder count.",
+    "target_documents": [
+      "pilot_trial_oak.txt"
+    ],
+    "unanswerable": true,
+    "evidence_spans": [],
+    "evidence": [],
+    "workflow": null,
+    "label_status": "fixture_verified",
+    "partition": "development"
+  },
+  {
+    "id": "PILOT-CONTROL-08",
+    "slice": "control",
+    "category": "single_fact",
+    "query": "Was Oak's 78 the primary response count?",
+    "ground_truth": "No. It was the count of completed questionnaires. Forty patients met the primary response criterion.",
+    "target_documents": [
+      "pilot_trial_oak.txt"
+    ],
+    "unanswerable": false,
+    "evidence_spans": [
+      "Forty patients met the primary response criterion.",
+      "The follow-up team recorded 78 completed questionnaires at week 8."
+    ],
+    "evidence": [
+      {
+        "document": "pilot_trial_oak.txt",
+        "page": 1,
+        "quote": "Forty patients met the primary response criterion."
+      },
+      {
+        "document": "pilot_trial_oak.txt",
+        "page": 2,
+        "quote": "The follow-up team recorded 78 completed questionnaires at week 8."
+      }
+    ],
+    "workflow": null,
+    "label_status": "fixture_verified",
+    "partition": "development"
+  }
+]

@@ -97,7 +97,9 @@ def is_quote_in_document(quote: str, doc_text: str, fuzzy_threshold: float = 0.8
 
 def verify_citation_fidelity(
     generated_text: str,
-    source_documents_map: Dict[str, str]
+    source_documents_map: Dict[str, str],
+    *,
+    citation_required: bool = False,
 ) -> CitationFidelityReport:
     """
     Performs deterministic audit of citations in generated response against source document contents.
@@ -152,6 +154,7 @@ def verify_citation_fidelity(
     verified_quotes = 0
     unmatched_list = []
 
+    verified_tags = set()
     for doc_key, quotes in citation_map_dict.items():
         doc_key_clean = str(doc_key).strip("[]")
         doc_raw_text = source_documents_map.get(doc_key_clean, "")
@@ -161,8 +164,12 @@ def verify_citation_fidelity(
             if not isinstance(q, str) or not q.strip():
                 continue
             total_quotes += 1
-            if doc_raw_text and is_quote_in_document(q, doc_raw_text):
+            if doc_raw_text and (
+                _normalize_text_for_search(q) in _normalize_text_for_search(doc_raw_text) if citation_required
+                else is_quote_in_document(q, doc_raw_text)
+            ):
                 verified_quotes += 1
+                verified_tags.add(doc_key_clean)
             else:
                 unmatched_list.append(f"Doc [{doc_key_clean}]: \"{q[:100]}...\"")
 
@@ -175,5 +182,8 @@ def verify_citation_fidelity(
     else:
         # If no citations were needed / declared and no quotes given, default to 1.0
         report.verbatim_fidelity_score = 1.0 if not distinct_tags else 0.0
+
+    if citation_required and (not distinct_tags or not distinct_tags <= verified_tags):
+        report.verbatim_fidelity_score = 0.0
 
     return report

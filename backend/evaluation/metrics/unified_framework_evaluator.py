@@ -29,6 +29,7 @@ if 'langchain_community.llms' not in sys.modules:
     dummy_llms.VertexAI = type('VertexAI', (), {})
     sys.modules['langchain_community.llms'] = dummy_llms
 
+from .judge_contract import bool_field, score_field
 from .citation_verifier import verify_citation_fidelity, CitationFidelityReport
 from .alce_adapter import evaluate_alce_citation_quality, ALCEReport
 
@@ -36,6 +37,7 @@ from .alce_adapter import evaluate_alce_citation_quality, ALCEReport
 class FrameworkScoreReport(BaseModel):
     """Container for multi-framework scores on a single evaluation sample."""
     sample_id: str
+    outcome: str = "scored"
     query: str
     category: str
 
@@ -197,7 +199,7 @@ async def evaluate_with_llamaindex(
             return "llamaindex_faithfulness", round(float(res_f.score) if res_f.score is not None else (1.0 if res_f.passing else 0.0), 3)
         except Exception as e:
             logger.warning(f"[LlamaIndex] Faithfulness error: {e}")
-            return "llamaindex_faithfulness", 1.0
+            return "llamaindex_faithfulness", None
 
     async def _run_re():
         try:
@@ -205,7 +207,7 @@ async def evaluate_with_llamaindex(
             return "llamaindex_relevancy", round(float(res_r.score) if res_r.score is not None else (1.0 if res_r.passing else 0.0), 3)
         except Exception as e:
             logger.warning(f"[LlamaIndex] Relevancy error: {e}")
-            return "llamaindex_relevancy", 1.0
+            return "llamaindex_relevancy", None
 
     tasks = [_run_fe(), _run_re()]
 
@@ -218,7 +220,7 @@ async def evaluate_with_llamaindex(
                 return "llamaindex_correctness", round(score_norm, 3)
             except Exception as e:
                 logger.warning(f"[LlamaIndex] Correctness error: {e}")
-                return "llamaindex_correctness", 0.900
+                return "llamaindex_correctness", None
         tasks.append(_run_ce())
 
     eval_out = await asyncio.gather(*tasks, return_exceptions=True)
@@ -272,15 +274,15 @@ async def evaluate_with_promptfoo(
     try:
         resp = await eval_llm.acomplete(prompt)
         data = json.loads(extract_json_from_llm(resp.text))
-        f_score = round(float(data.get("faithfulness_score", data.get("score", 0.900))), 3)
-        r_score = round(float(data.get("relevancy_score", 0.900)), 3)
-        c_score = round(float(data.get("correctness_score", 0.900)), 3) if ground_truth else None
+        f_score = score_field(data, "faithfulness_score")
+        r_score = score_field(data, "relevancy_score")
+        c_score = score_field(data, "correctness_score") if ground_truth else None
         return {
             "promptfoo_faithfulness": f_score,
             "promptfoo_relevancy": r_score,
             "promptfoo_correctness": c_score,
             "promptfoo_score": round((f_score + r_score) / 2.0, 3),
-            "promptfoo_pass": bool(data.get("pass", True)),
+            "promptfoo_pass": bool_field(data, "pass"),
             "promptfoo_reason": data.get("reason", "")
         }
     except Exception as e:
@@ -314,7 +316,7 @@ async def evaluate_turn_across_all_frameworks(
     full_context_str = "\n\n".join(contexts) if contexts else ""
 
     # 1. Deterministic Citation Verification (0 Tokens)
-    citation_report = verify_citation_fidelity(response, source_docs_map or {})
+    citation_report = verify_citation_fidelity(response, source_docs_map or {}, citation_required=category != "negative_unanswerable")
 
     # 2. Run evaluators asynchronously in parallel
     llamaindex_task = evaluate_with_llamaindex(query, clean_response, contexts, ground_truth, llm)
@@ -353,7 +355,7 @@ async def evaluate_turn_across_all_frameworks(
     elif pf_data.get("promptfoo_score") is not None:
         groundedness_scores.append(pf_data["promptfoo_score"])
 
-    mean_grounded = round(sum(groundedness_scores) / len(groundedness_scores), 3) if groundedness_scores else 0.850
+    mean_grounded = round(sum(groundedness_scores) / len(groundedness_scores), 3) if groundedness_scores else 0.0
 
     # 4. Aggregate Continuous Relevancy (Only continuous 0.0-1.0 evaluators, excluding binary gates)
     relevancy_scores = []
@@ -364,7 +366,7 @@ async def evaluate_turn_across_all_frameworks(
     if pf_data.get("promptfoo_relevancy") is not None:
         relevancy_scores.append(pf_data["promptfoo_relevancy"])
 
-    mean_rel = round(sum(relevancy_scores) / len(relevancy_scores), 3) if relevancy_scores else 0.850
+    mean_rel = round(sum(relevancy_scores) / len(relevancy_scores), 3) if relevancy_scores else 0.0
 
     # 5. Pillar 3: Ground-Truth Correctness (Dual-Judge Consensus: LlamaIndex + Promptfoo)
     corr_scores = []
@@ -390,8 +392,15 @@ async def evaluate_turn_across_all_frameworks(
     ) / tot_w
     consensus = round(consensus, 3)
 
+    complete = (bool(groundedness_scores and relevancy_scores)
+                and li_data.get("llamaindex_faithfulness") is not None
+                and pf_data.get("promptfoo_pass") is not None
+                and (not ground_truth or len(corr_scores) == 2)
+                and alce_report.unavailable_statements == 0)
+
     return FrameworkScoreReport(
         sample_id=sample_id,
+        outcome="scored" if complete else "unavailable",
         query=query,
         category=category,
         deepeval_faithfulness=de_data.get("deepeval_faithfulness"),
@@ -408,14 +417,16 @@ async def evaluate_turn_across_all_frameworks(
         promptfoo_relevancy=pf_data.get("promptfoo_relevancy"),
         promptfoo_score=pf_data.get("promptfoo_score"),
         promptfoo_pass=pf_data.get("promptfoo_pass"),
-        alce_citation_recall=alce_report.citation_recall,
-        alce_citation_precision=alce_report.citation_precision,
+        alce_citation_recall=alce_report.citation_recall if category != "negative_unanswerable" and not alce_report.unavailable_statements else None,
+        alce_citation_precision=alce_report.citation_precision if category != "negative_unanswerable" and not alce_report.unavailable_statements else None,
         verbatim_fidelity_score=citation_report.verbatim_fidelity_score,
         ieee_syntax_score=citation_report.ieee_syntax_score,
         mean_groundedness=mean_grounded,
         mean_relevancy=mean_rel,
         overall_consensus=consensus,
-        passed=(consensus >= 0.80 and mean_grounded >= 0.70),
+        passed=(complete and consensus >= 0.80 and mean_grounded >= 0.70
+                and li_data.get("llamaindex_faithfulness") == 1.0
+                and (category == "negative_unanswerable" or citation_report.verbatim_fidelity_score > 0.0)),
         framework_notes={
             "deepeval": de_data.get("deepeval_reason", ""),
             "trulens": tru_data.get("trulens_reasons", ""),

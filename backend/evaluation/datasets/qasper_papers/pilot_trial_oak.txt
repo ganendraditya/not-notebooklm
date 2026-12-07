@@ -1,0 +1,5 @@
+# Oak trial — synthetic evaluation fixture
+Page 1
+The trial randomized 100 patients. The primary response analysis used all 100 randomized patients. Forty patients met the primary response criterion. Responders were assessed at week 8. Oak and Cedar used different follow-up windows and analysis populations.
+Page 2 — Follow-up
+The follow-up team recorded 78 completed questionnaires at week 8. The paper reports no cost-effectiveness analysis.
