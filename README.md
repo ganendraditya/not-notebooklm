@@ -61,6 +61,19 @@ Synthesize multiple papers into comparative review matrices. Each finding is tag
 
 ## Empirical Benchmarking & Evaluation
 
+### Scientific validation baseline (25 cases)
+
+The December 8, 2026 run scored **25 of 25** cases on the stock workspace pipeline at commit `83cf22c` using the [val25 set](backend/evaluation/datasets/val25_benchmark.json). Gemini 3.5 Flash-Lite generated the answers and OpenAI GPT-OSS 20B via Groq graded them using excerpts from the supplied evidence. Use this run for paired development comparisons.
+
+| Answerable-case metric | Mean (21 cases) |
+| :--- | ---: |
+| Correctness | 0.740 |
+| Groundedness | 0.687 |
+| Relevance | 0.749 |
+| Verbatim citation fidelity | 0.708 |
+
+The judge recognized **3 of 4** unanswerable cases as honest abstentions. There were 24 direct reads and one fallback excerpt read. Under benchmark pacing, median time to first streamed text was **7.07 s** and median generation time was **8.13 s**, excluding judging. The run used supplied documents and did not test discovery, browser citation navigation, or successful indexed retrieval. Some validation references still need review. [Accuracy experiments](https://github.com/ganendraditya/not-notebooklm/issues/129)
+
 ### Current scientific benchmark (100 cases)
 
 **All 100 cases were scored.** The December 7, 2026 run used the [full100 test set](backend/evaluation/datasets/full100_benchmark.json), with 25 cases per task type.
@@ -85,9 +98,20 @@ The original report recorded **32/100 passes** using our weighted scoring rule. 
 
 The earlier Gemini gateway run used a different generator, judge, and scoring protocol. Its original figures are available in the archive. [Historical scorecard](https://github.com/ganendraditya/not-notebooklm/blob/4efbbd2ada0a0e3551e3843aab9ac3ff090a5a72/README.md#historical-scientific-benchmark)
 
+### Conversational memory validation (25 cases)
+
+On December 8, 2026, both modes answered the same [25 validation cases](backend/evaluation/datasets/niah_val25_matrix.json) with Gemini 3.5 Flash-Lite. OpenAI GPT-OSS 20B via Groq graded all 50 answers. The revised runner places facts by measured token depth, uses the same answer instructions in both modes, and leaves failed judge calls unscored.
+
+| History supplied to the generator | Correct / scored | Median estimated prompt tokens |
+| :--- | ---: | ---: |
+| Compacted history (8K budget) | 24 / 25 | 5,256 |
+| Full prepared history | 24 / 25 | 14,053 |
+
+Both modes missed one case, and they missed different cases. The compacted run omitted a checkpoint interval that was still present in its input. The full-history run missed a publication-year exclusion rule. The longest prepared prompt was about 56,000 tokens. This validation run used the memory harness outside the app's session storage and browser flow. The revised 100-case live run is pending. [Evaluation follow-up](https://github.com/ganendraditya/not-notebooklm/issues/37)
+
 ### Conversational Memory Scorecard (100-Case Needle-In-A-Haystack Matrix)
 
-**Historical results from September 2026.** The December scientific run did not rerun conversational memory. A methodology review found that the runner can place test facts earlier than intended and can award credit after a judge failure. A fresh memory evaluation is pending. [Original memory report](backend/evaluation/reports/benchmark_niah_dual_cap.md) · [Evaluation follow-up](https://github.com/ganendraditya/not-notebooklm/issues/37)
+**Historical results from September 2026.** The original runner could place test facts earlier than intended and award credit after a judge failure. The revised 25-case validation above uses a different protocol. [Original memory report](backend/evaluation/reports/benchmark_niah_dual_cap.md) · [Evaluation follow-up](https://github.com/ganendraditya/not-notebooklm/issues/37)
 
 To evaluate conversational recall, instruction retention, and constraint preservation under progressive memory compression, NotbookLM is benchmarked across a custom **100-case Conversational Needle-In-A-Haystack (NIAH)** test matrix tailored specifically for research dialogues. The matrix evaluates four 25-case categories: Single-Fact Retrieval, Multi-Variable Tracking, Temporal Reasoning & Superseding Rules, and Negative Abstention Traps.
 
