@@ -10,6 +10,11 @@ from database import engine, Base, SessionLocal, Document
 
 from utils.file_utils import CHAT_MEDIA_DIR, get_doc_file_path
 from utils.pdf_utils import is_binary_pdf
+from utils.request_security import (
+    LocalRequestSecurityMiddleware,
+    resolve_allowed_hosts,
+    resolve_allowed_origins,
+)
 from routers import (
     chats_router,
     messages_router,
@@ -64,25 +69,16 @@ async def lifespan(app: FastAPI):
     asyncio.create_task(asyncio.to_thread(heal_legacy_upload_files))
     yield
 
-app = FastAPI(title="Not-NotebookLM API", version="1.20.0", lifespan=lifespan)
+app = FastAPI(title="Not-NotebookLM API", version="1.20.1", lifespan=lifespan)
 
 # Secure static mount: expose only chat media attachments (images/thumbnails)
 # Research documents and ZIP downloads are protected and served exclusively via validated endpoints
 os.makedirs(CHAT_MEDIA_DIR, exist_ok=True)
 app.mount("/uploads/chat_media", StaticFiles(directory=CHAT_MEDIA_DIR), name="chat_media")
 
-# Setup secure and explicit CORS configuration
-allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "").strip()
-if allowed_origins_env:
-    allowed_origins = [orig.strip() for orig in allowed_origins_env.split(",") if orig.strip()]
-else:
-    # Default trusted local development origins (Never default to wildcard in production)
-    allowed_origins = [
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:8000",
-        "http://127.0.0.1:8000",
-    ]
+# Setup secure and explicit CORS, CSRF Origin, and Host header configuration
+allowed_origins = resolve_allowed_origins()
+allowed_hosts = resolve_allowed_hosts()
 
 # Only enable wildcard if explicitly configured by developer in env
 is_wildcard = allowed_origins == ["*"]
@@ -93,6 +89,13 @@ app.add_middleware(
     allow_credentials=not is_wildcard,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "Accept", "Range", "Origin", "X-Requested-With"],
+)
+# Register outermost so invalid Host headers are rejected before CORS echoing
+# and cross-site state-changing requests are blocked before reaching routers.
+app.add_middleware(
+    LocalRequestSecurityMiddleware,
+    allowed_origins=allowed_origins,
+    allowed_hosts=allowed_hosts,
 )
 
 # Include Routers

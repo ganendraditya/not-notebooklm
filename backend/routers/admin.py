@@ -409,10 +409,24 @@ def update_embedding_config(payload: EmbeddingConfigRequest):
 @router.post("/test/embeddings")
 async def test_embedding_connection_endpoint(payload: EmbeddingTestRequest):
     """Executes live connectivity test to an OpenAI-compatible /v1/embeddings endpoint and sniffs dimensions."""
-    key = payload.api_key.strip() if payload.api_key else os.getenv("EMBEDDING_API_KEY", "").strip()
+    target_base = payload.base_url.strip().rstrip("/")
+    configured_base = os.getenv("EMBEDDING_BASE_URL", "http://localhost:11434/v1").strip().rstrip("/")
+
+    if payload.api_key and payload.api_key.strip():
+        key = payload.api_key.strip()
+    elif target_base == configured_base:
+        key = os.getenv("EMBEDDING_API_KEY", "").strip()
+    else:
+        return {
+            "success": False,
+            "message": "Explicit API key is required when testing a custom/external embedding URL to prevent credential exfiltration.",
+            "dimensions": 0,
+            "latency_ms": 0.0,
+        }
+
     success, message, dim, latency_ms = await asyncio.to_thread(
         test_embedding_endpoint,
-        base_url=payload.base_url.strip(),
+        base_url=target_base,
         api_key=key,
         model_name=payload.model_name.strip(),
     )
